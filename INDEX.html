@@ -1,0 +1,2999 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atenea — TiendaPOS Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // ========================================================================
+    // COMPONENTE DE ÍCONOS SVG INCRUSTADOS (SIN DEPENDENCIAS EXTERNAS)
+    // ========================================================================
+    function Icon({ name, className = 'w-5 h-5' }) {
+      switch (name) {
+        case 'shopping-cart':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1.5" />
+              <circle cx="20" cy="21" r="1.5" />
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+            </svg>
+          );
+        case 'package':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M16.5 9.4 7.55 4.21" />
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+          );
+        case 'history':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l4 2" />
+            </svg>
+          );
+        case 'search':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+          );
+        case 'plus':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          );
+        case 'minus':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          );
+        case 'trash':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          );
+        case 'alert':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          );
+        case 'check':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          );
+        case 'x':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          );
+        case 'tag':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+              <line x1="7" y1="7" x2="7.01" y2="7" />
+            </svg>
+          );
+        case 'smartphone':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
+          );
+        case 'credit-card':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+              <line x1="1" y1="10" x2="23" y2="10" />
+            </svg>
+          );
+        case 'banknote':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2" />
+              <path d="M6 12h.01M18 12h.01" />
+            </svg>
+          );
+        case 'transfer':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m17 2 4 4-4 4" />
+              <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+              <path d="m7 22-4-4 4-4" />
+              <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+            </svg>
+          );
+        case 'receipt':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+              <path d="M8 7h8" />
+              <path d="M8 11h8" />
+              <path d="M8 15h5" />
+            </svg>
+          );
+        case 'edit':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+          );
+        case 'star':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          );
+        case 'lock':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          );
+        case 'user':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          );
+        case 'logout':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          );
+        case 'store':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+              <path d="M2 7h20" />
+            </svg>
+          );
+        case 'whatsapp':
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+          );
+        default:
+          return (
+            <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+          );
+      }
+    }
+
+    // ========================================================================
+    // CATÁLOGO INICIAL Y UTILIDADES
+    // ========================================================================
+    const createSvgPlaceholder = (bgHex, fgHex, iconText, label) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+        <rect width="240" height="240" rx="28" fill="${bgHex}"/>
+        <circle cx="120" cy="95" r="46" fill="${fgHex}" fill-opacity="0.15"/>
+        <text x="120" y="110" font-family="system-ui, sans-serif" font-size="44" text-anchor="middle">${iconText}</text>
+        <text x="120" y="176" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="${fgHex}" text-anchor="middle">${label}</text>
+      </svg>`;
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    };
+
+    const INITIAL_PRODUCTS = [
+      {
+        id: 'prod-1',
+        name: 'Café Molido Artesanal 500g',
+        category: 'Bebidas',
+        price: 145.0,
+        stock: 18,
+        minStock: 5,
+        isFavorite: true,
+        image: createSvgPlaceholder('#fef3c7', '#92400e', '☕', 'Café 500g'),
+      },
+      {
+        id: 'prod-2',
+        name: 'Agua Mineral Natural 600ml',
+        category: 'Bebidas',
+        price: 18.5,
+        stock: 42,
+        minStock: 10,
+        isFavorite: true,
+        image: createSvgPlaceholder('#e0f2fe', '#0369a1', '💧', 'Agua 600ml'),
+      },
+      {
+        id: 'prod-3',
+        name: 'Galletas Integrales de Avena',
+        category: 'Abarrotes',
+        price: 32.0,
+        stock: 4,
+        minStock: 6,
+        isFavorite: false,
+        image: createSvgPlaceholder('#ffedd5', '#9a3412', '🍪', 'Galletas'),
+      },
+      {
+        id: 'prod-4',
+        name: 'Leche Entera Deslactosada 1L',
+        category: 'Lácteos',
+        price: 29.0,
+        stock: 14,
+        minStock: 5,
+        isFavorite: true,
+        image: createSvgPlaceholder('#f1f5f9', '#334155', '🥛', 'Leche 1L'),
+      },
+      {
+        id: 'prod-5',
+        name: 'Jabón Líquido Antibacterial',
+        category: 'Limpieza',
+        price: 45.0,
+        stock: 3,
+        minStock: 5,
+        isFavorite: false,
+        image: createSvgPlaceholder('#dcfce7', '#166534', '🧴', 'Jabón 500ml'),
+      },
+      {
+        id: 'prod-6',
+        name: 'Pan Artesanal Caja Grande',
+        category: 'Panadería',
+        price: 54.0,
+        stock: 9,
+        minStock: 4,
+        isFavorite: false,
+        image: createSvgPlaceholder('#fae8ff', '#86198f', '🍞', 'Pan Caja'),
+      },
+    ];
+
+    const SUGGESTED_CATEGORIES = [
+      'Bebidas',
+      'Abarrotes',
+      'Lácteos',
+      'Panadería',
+      'Botanas',
+      'Limpieza',
+      'General',
+    ];
+
+    const formatCurrency = (amount) => {
+      const num = Number(amount) || 0;
+      return new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: 2,
+      }).format(num);
+    };
+
+    const formatDateTime = (isoString) => {
+      if (!isoString) return 'Reciente';
+      const date = new Date(isoString);
+      return new Intl.DateTimeFormat('es-MX', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(date);
+    };
+
+    const isToday = (isoString) => {
+      if (!isoString) return true;
+      const date = new Date(isoString);
+      const now = new Date();
+      return (
+        date.getDate() === now.getDate() &&
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
+      );
+    };
+
+    // ========================================================================
+    // APLICACIÓN PRINCIPAL DE ATENEA / TIENDAPOS PRO
+    // ========================================================================
+    const THEME_PRESETS = [
+      { id: 'emerald', name: 'Esmeralda', hex: '#059669', softBg: '#ecfdf5', softText: '#047857' },
+      { id: 'blue', name: 'Azul Rey', hex: '#2563eb', softBg: '#eff6ff', softText: '#1d4ed8' },
+      { id: 'violet', name: 'Morado', hex: '#7c3aed', softBg: '#f5f3ff', softText: '#6d28d9' },
+      { id: 'rose', name: 'Carmesí', hex: '#e11d48', softBg: '#fff1f2', softText: '#be123c' },
+      { id: 'amber', name: 'Ámbar', hex: '#d97706', softBg: '#fffbeb', softText: '#b45309' },
+    ];
+
+    function App() {
+      const [storeSession, setStoreSession] = useState({
+        username: 'admin',
+        storeName: 'Atenea Tienda',
+        tagline: 'Listo para cobrar',
+        logoImage: '',
+        accentColor: '#059669',
+        storePhone: '',
+        clabeAccount: '',
+        bankName: '',
+      });
+      const [isLoggedIn, setIsLoggedIn] = useState(true);
+      const [loginUsername, setLoginUsername] = useState('admin');
+      const [loginPassword, setLoginPassword] = useState('');
+      const [isClabeModalOpen, setIsClabeModalOpen] = useState(false);
+      const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+      const [settingsTab, setSettingsTab] = useState('edit'); // 'edit' | 'appearance' | 'create' | 'tools'
+      const isAdminUser =
+        (storeSession.username || '').trim().toLowerCase() === 'admin';
+      const [storesList, setStoresList] = useState(() => {
+        try {
+          const raw = localStorage.getItem('atenea_pos_stores_registry');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (err) {
+          console.error('Error cargando registro de tiendas:', err);
+        }
+        return [
+          {
+            username: 'admin',
+            storeName: 'Atenea Tienda',
+            tagline: 'Listo para cobrar',
+            logoImage: '',
+            accentColor: '#059669',
+            storePhone: '',
+            clabeAccount: '',
+            bankName: '',
+          },
+        ];
+      });
+      const [editStoreForm, setEditStoreForm] = useState({
+        storeName: '',
+        clabeAccount: '',
+        bankName: '',
+        storePhone: '',
+      });
+      const [storeNameDrafts, setStoreNameDrafts] = useState({});
+      const [appearanceForm, setAppearanceForm] = useState({
+        storeName: 'Atenea Tienda',
+        tagline: 'Listo para cobrar',
+        logoImage: '',
+        accentColor: '#059669',
+        selectedProductId: '',
+        productImageUrl: '',
+      });
+      const [newStoreForm, setNewStoreForm] = useState({
+        username: '',
+        storeName: '',
+        clabeAccount: '',
+        bankName: '',
+        storePhone: '',
+      });
+      const [confirmResetMode, setConfirmResetMode] = useState(null); // null | 'sales' | 'factory'
+      const [isQuickRenameOpen, setIsQuickRenameOpen] = useState(false);
+      const [quickStoreNameInput, setQuickStoreNameInput] = useState('');
+      const [clabeForm, setClabeForm] = useState({
+        clabeAccount: '',
+        bankName: '',
+        storePhone: '',
+      });
+
+      const storageKey = `atenea_pos_${storeSession.username || 'default'}`;
+
+      const [products, setProducts] = useState(() => {
+        try {
+          const saved = localStorage.getItem(`atenea_pos_${storeSession.username || 'default'}_products`);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (err) {
+          console.error('Error cargando productos:', err);
+        }
+        return INITIAL_PRODUCTS;
+      });
+
+      const [sales, setSales] = useState(() => {
+        try {
+          const saved = localStorage.getItem(`atenea_pos_${storeSession.username || 'default'}_sales`);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (err) {
+          console.error('Error cargando ventas:', err);
+        }
+        return [];
+      });
+
+      useEffect(() => {
+        try {
+          const savedProducts = localStorage.getItem(`${storageKey}_products`);
+          if (savedProducts) {
+            const parsedProducts = JSON.parse(savedProducts);
+            if (Array.isArray(parsedProducts)) {
+              setProducts(parsedProducts);
+            }
+          } else {
+            setProducts(INITIAL_PRODUCTS);
+          }
+
+          const savedSales = localStorage.getItem(`${storageKey}_sales`);
+          if (savedSales) {
+            const parsedSales = JSON.parse(savedSales);
+            setSales(Array.isArray(parsedSales) ? parsedSales : []);
+          } else {
+            setSales([]);
+          }
+
+          const savedStoreMeta = localStorage.getItem(`${storageKey}_meta`);
+          if (savedStoreMeta) {
+            const parsed = JSON.parse(savedStoreMeta);
+            setStoreSession((prev) => ({
+              ...prev,
+              storeName: parsed.storeName || prev.storeName,
+              tagline: parsed.tagline || 'Listo para cobrar',
+              logoImage: parsed.logoImage || '',
+              accentColor: parsed.accentColor || '#059669',
+              storePhone: parsed.storePhone || '',
+              clabeAccount: parsed.clabeAccount || '',
+              bankName: parsed.bankName || '',
+            }));
+          }
+        } catch (err) {
+          console.error('Error cargando datos de tienda:', err);
+        }
+      }, [storageKey]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(`${storageKey}_products`, JSON.stringify(products));
+        } catch (err) {
+          console.error('Error guardando productos:', err);
+        }
+      }, [products, storageKey]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(`${storageKey}_sales`, JSON.stringify(sales));
+        } catch (err) {
+          console.error('Error guardando ventas:', err);
+        }
+      }, [sales, storageKey]);
+
+      const [activeTab, setActiveTab] = useState('pos');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [selectedCategory, setSelectedCategory] = useState('Todos');
+      const [onlyLowStockFilter, setOnlyLowStockFilter] = useState(false);
+
+      const [cart, setCart] = useState([]);
+      const [isCartOpen, setIsCartOpen] = useState(false);
+      const [paymentMethod, setPaymentMethod] = useState('Efectivo');
+      const [cashReceived, setCashReceived] = useState('');
+      const [customerPhone, setCustomerPhone] = useState('');
+
+      const [isPriceCheckerOpen, setIsPriceCheckerOpen] = useState(false);
+      const [priceCheckerQuery, setPriceCheckerQuery] = useState('');
+
+      const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+      const [editingProduct, setEditingProduct] = useState(null);
+      const [productForm, setProductForm] = useState({
+        name: '',
+        category: 'General',
+        price: '',
+        stock: '10',
+        minStock: '5',
+        isFavorite: false,
+        image: '',
+      });
+
+      const [productToDelete, setProductToDelete] = useState(null);
+      const [selectedSaleReceipt, setSelectedSaleReceipt] = useState(null);
+      const [receiptWhatsappPhone, setReceiptWhatsappPhone] = useState('');
+      const [isPwaModalOpen, setIsPwaModalOpen] = useState(false);
+
+      const [toast, setToast] = useState(null);
+      const toastTimerRef = useRef(null);
+
+      const showToast = (message, type = 'success') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message, type });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+      };
+
+      const categories = useMemo(() => {
+        const cats = new Set(['Todos', '⭐ Favoritos']);
+        products.forEach((p) => {
+          if (p.category && p.category.trim()) cats.add(p.category.trim());
+        });
+        return Array.from(cats);
+      }, [products]);
+
+      const filteredProducts = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return products.filter((p) => {
+          const matchesCat =
+            selectedCategory === 'Todos'
+              ? true
+              : selectedCategory === '⭐ Favoritos'
+              ? Boolean(p.isFavorite)
+              : p.category === selectedCategory;
+          const matchesQuery = !q || (p.name || '').toLowerCase().includes(q);
+          return matchesCat && matchesQuery;
+        });
+      }, [products, selectedCategory, searchQuery]);
+
+      const lowStockProducts = useMemo(() => {
+        return products.filter(
+          (p) => Number(p.stock || 0) <= Number(p.minStock ?? 5)
+        );
+      }, [products]);
+
+      const inventoryFilteredProducts = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return products.filter((p) => {
+          const stock = Number(p.stock || 0);
+          const minStock = Number(p.minStock ?? 5);
+          const matchesLow = !onlyLowStockFilter || stock <= minStock;
+          const matchesQuery = !q || (p.name || '').toLowerCase().includes(q);
+          return matchesLow && matchesQuery;
+        });
+      }, [products, searchQuery, onlyLowStockFilter]);
+
+      const priceCheckerResults = useMemo(() => {
+        const q = priceCheckerQuery.trim().toLowerCase();
+        if (!q) return products;
+        return products.filter((p) => (p.name || '').toLowerCase().includes(q));
+      }, [products, priceCheckerQuery]);
+
+      const enrichedCart = useMemo(() => {
+        return cart
+          .map((item) => {
+            const live = products.find((p) => p.id === item.productId);
+            const maxAvailable = live ? Number(live.stock || 0) : 0;
+            return {
+              ...item,
+              price: live ? Number(live.price || 0) : item.price,
+              name: live ? live.name : item.name,
+              maxAvailable,
+              qty: Math.min(item.qty, maxAvailable),
+            };
+          })
+          .filter((item) => item.qty > 0);
+      }, [cart, products]);
+
+      const cartTotal = useMemo(
+        () => enrichedCart.reduce((acc, i) => acc + i.price * i.qty, 0),
+        [enrichedCart]
+      );
+
+      const cartItemsCount = useMemo(
+        () => enrichedCart.reduce((acc, i) => acc + i.qty, 0),
+        [enrichedCart]
+      );
+
+      const changeDue = useMemo(() => {
+        const paid = parseFloat(cashReceived);
+        if (isNaN(paid) || paid < cartTotal) return 0;
+        return paid - cartTotal;
+      }, [cashReceived, cartTotal]);
+
+      const dailyMetrics = useMemo(() => {
+        const todaySales = sales.filter((s) => isToday(s.createdAt));
+        return {
+          totalRevenue: todaySales.reduce(
+            (acc, s) => acc + Number(s.total || 0),
+            0
+          ),
+          salesCount: todaySales.length,
+          totalItemsSold: todaySales.reduce(
+            (acc, s) =>
+              acc +
+              (s.items || []).reduce((sum, i) => sum + Number(i.qty || 0), 0),
+            0
+          ),
+        };
+      }, [sales]);
+
+      const handleAddToCart = (product) => {
+        const available = Number(product.stock || 0);
+        if (available <= 0) {
+          showToast('Producto agotado', 'error');
+          return;
+        }
+        setCart((prev) => {
+          const existing = prev.find((i) => i.productId === product.id);
+          if (existing) {
+            if (existing.qty >= available) {
+              showToast(`Máximo disponible: ${available}`, 'warning');
+              return prev;
+            }
+            return prev.map((i) =>
+              i.productId === product.id ? { ...i, qty: i.qty + 1 } : i
+            );
+          }
+          return [
+            ...prev,
+            {
+              productId: product.id,
+              name: product.name,
+              price: Number(product.price || 0),
+              qty: 1,
+            },
+          ];
+        });
+      };
+
+      const handleUpdateCartQty = (productId, delta) => {
+        const product = products.find((p) => p.id === productId);
+        const maxStock = product ? Number(product.stock || 0) : 0;
+        setCart((prev) =>
+          prev
+            .map((item) => {
+              if (item.productId !== productId) return item;
+              const nextQty = item.qty + delta;
+              if (nextQty > maxStock) {
+                showToast(`Solo hay ${maxStock} en existencia`, 'warning');
+                return item;
+              }
+              return { ...item, qty: nextQty };
+            })
+            .filter((item) => item.qty > 0)
+        );
+      };
+
+      const buildWhatsappReceiptUrl = (sale, phoneOverride = '') => {
+        const rawPhone = (
+          phoneOverride ||
+          sale.customerPhone ||
+          storeSession.storePhone ||
+          ''
+        ).replace(/\D/g, '');
+        const lines = [
+          `*${storeSession.storeName}* — Comprobante de Pago`,
+          `Folio: *${sale.folio}*`,
+          `Fecha: ${formatDateTime(sale.createdAt)}`,
+          `Método de pago: ${sale.paymentMethod}`,
+          `--------------------------------`,
+          ...(sale.items || []).map(
+            (i) => `• ${i.qty}x ${i.name} — ${formatCurrency(i.subtotal)}`
+          ),
+          `--------------------------------`,
+          `*TOTAL: ${formatCurrency(sale.total)}*`,
+        ];
+        if (sale.paymentMethod === 'Efectivo') {
+          lines.push(`Recibido: ${formatCurrency(sale.cashReceived)}`);
+          lines.push(`Cambio: ${formatCurrency(sale.changeGiven)}`);
+        }
+        if (sale.paymentMethod === 'Transferencia' && storeSession.clabeAccount) {
+          lines.push(
+            `CLABE${storeSession.bankName ? ` (${storeSession.bankName})` : ''}: ${storeSession.clabeAccount}`
+          );
+        }
+        lines.push('¡Gracias por su compra!');
+        const encodedText = encodeURIComponent(lines.join('\n'));
+        return rawPhone
+          ? `https://wa.me/${rawPhone}?text=${encodedText}`
+          : `https://wa.me/?text=${encodedText}`;
+      };
+
+      const handleCopyClabe = () => {
+        if (!storeSession.clabeAccount) return;
+        try {
+          const tempInput = document.createElement('input');
+          tempInput.value = storeSession.clabeAccount;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          showToast('Cuenta CLABE copiada', 'success');
+        } catch (err) {
+          console.error('Error al copiar CLABE:', err);
+          showToast('No se pudo copiar la CLABE', 'error');
+        }
+      };
+
+      const handleOpenClabeModal = () => {
+        setClabeForm({
+          clabeAccount: storeSession.clabeAccount || '',
+          bankName: storeSession.bankName || '',
+          storePhone: storeSession.storePhone || '',
+        });
+        setIsClabeModalOpen(true);
+      };
+
+      const handleOpenQuickRename = () => {
+        if (!isAdminUser) {
+          showToast('Solo el usuario administrador puede editar el nombre aquí', 'error');
+          return;
+        }
+        setQuickStoreNameInput(storeSession.storeName || '');
+        setIsQuickRenameOpen(true);
+      };
+
+      const handleSaveQuickRename = (e) => {
+        e.preventDefault();
+        if (!isAdminUser) return;
+        const cleanName = quickStoreNameInput.trim();
+        if (!cleanName) {
+          showToast('Escribe un nombre válido para la tienda', 'error');
+          return;
+        }
+        setEditStoreForm((prev) => ({ ...prev, storeName: cleanName }));
+        setAppearanceForm((prev) => ({ ...prev, storeName: cleanName }));
+        setStoreSession((prev) => {
+          const updated = { ...prev, storeName: cleanName };
+          persistBankMeta(updated);
+          return updated;
+        });
+        setIsQuickRenameOpen(false);
+        showToast('Nombre de la tienda actualizado', 'success');
+      };
+
+      const persistBankMeta = (nextSession) => {
+        try {
+          localStorage.setItem(
+            `${storageKey}_meta`,
+            JSON.stringify({
+              storeName: nextSession.storeName,
+              tagline: nextSession.tagline || 'Listo para cobrar',
+              logoImage: nextSession.logoImage || '',
+              accentColor: nextSession.accentColor || '#059669',
+              storePhone: nextSession.storePhone || '',
+              clabeAccount: nextSession.clabeAccount || '',
+              bankName: nextSession.bankName || '',
+            })
+          );
+
+          setStoresList((prev) => {
+            const exists = prev.some((s) => s.username === nextSession.username);
+            const updatedList = exists
+              ? prev.map((s) =>
+                  s.username === nextSession.username
+                    ? {
+                        ...s,
+                        storeName: nextSession.storeName,
+                        tagline: nextSession.tagline || 'Listo para cobrar',
+                        logoImage: nextSession.logoImage || '',
+                        accentColor: nextSession.accentColor || '#059669',
+                        storePhone: nextSession.storePhone || '',
+                        clabeAccount: nextSession.clabeAccount || '',
+                        bankName: nextSession.bankName || '',
+                      }
+                    : s
+                )
+              : [
+                  ...prev,
+                  {
+                    username: nextSession.username,
+                    storeName: nextSession.storeName,
+                    tagline: nextSession.tagline || 'Listo para cobrar',
+                    logoImage: nextSession.logoImage || '',
+                    accentColor: nextSession.accentColor || '#059669',
+                    storePhone: nextSession.storePhone || '',
+                    clabeAccount: nextSession.clabeAccount || '',
+                    bankName: nextSession.bankName || '',
+                  },
+                ];
+            localStorage.setItem(
+              'atenea_pos_stores_registry',
+              JSON.stringify(updatedList)
+            );
+            return updatedList;
+          });
+        } catch (err) {
+          console.error('Error guardando datos bancarios:', err);
+        }
+      };
+
+      const handleOpenSettingsModal = (initialTab = 'edit') => {
+        if (!isAdminUser) {
+          showToast('Solo el usuario administrador puede configurar tiendas', 'error');
+          return;
+        }
+        const firstProd = products[0];
+        const nextDrafts = {};
+        storesList.forEach((st) => {
+          nextDrafts[st.username] =
+            st.username === storeSession.username
+              ? storeSession.storeName || st.storeName || st.username
+              : st.storeName || st.username;
+        });
+        setStoreNameDrafts(nextDrafts);
+        setSettingsTab(initialTab);
+        setConfirmResetMode(null);
+        setEditStoreForm({
+          storeName: storeSession.storeName || '',
+          clabeAccount: storeSession.clabeAccount || '',
+          bankName: storeSession.bankName || '',
+          storePhone: storeSession.storePhone || '',
+        });
+        setAppearanceForm({
+          storeName: storeSession.storeName || '',
+          tagline: storeSession.tagline || 'Listo para cobrar',
+          logoImage: storeSession.logoImage || '',
+          accentColor: storeSession.accentColor || '#059669',
+          selectedProductId: firstProd ? firstProd.id : '',
+          productImageUrl: firstProd ? firstProd.image || '' : '',
+        });
+        setNewStoreForm({
+          username: '',
+          storeName: '',
+          clabeAccount: '',
+          bankName: '',
+          storePhone: '',
+        });
+        setIsSettingsModalOpen(true);
+      };
+
+      const handleAppearanceFieldChange = (field, value) => {
+        if (!isAdminUser) return;
+        setAppearanceForm((prev) => ({ ...prev, [field]: value }));
+        if (field === 'storeName' || field === 'tagline' || field === 'logoImage' || field === 'accentColor') {
+          setEditStoreForm((prev) =>
+            field === 'storeName' ? { ...prev, storeName: value } : prev
+          );
+          setStoreSession((prev) => {
+            const updated = { ...prev, [field]: value };
+            persistBankMeta(updated);
+            return updated;
+          });
+        }
+      };
+
+      const handleSelectProductForImage = (productId) => {
+        const found = products.find((p) => p.id === productId);
+        setAppearanceForm((prev) => ({
+          ...prev,
+          selectedProductId: productId,
+          productImageUrl: found ? found.image || '' : '',
+        }));
+      };
+
+      const handleApplyProductImage = (e) => {
+        e.preventDefault();
+        if (!isAdminUser || !appearanceForm.selectedProductId) return;
+        const cleanUrl = appearanceForm.productImageUrl.trim();
+        if (!cleanUrl) {
+          showToast('Ingresa una URL o imagen válida para el producto', 'error');
+          return;
+        }
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === appearanceForm.selectedProductId
+              ? { ...p, image: cleanUrl }
+              : p
+          )
+        );
+        showToast('Imagen del producto actualizada', 'success');
+      };
+
+      const handleEditStoreFieldChange = (field, rawValue) => {
+        if (!isAdminUser) return;
+        const value =
+          field === 'clabeAccount'
+            ? rawValue.replace(/\D/g, '').slice(0, 18)
+            : rawValue;
+
+        setEditStoreForm((prev) => ({
+          ...prev,
+          [field]: value,
+        }));
+
+        if (field === 'storeName') {
+          setStoreNameDrafts((prev) => ({
+            ...prev,
+            [storeSession.username]: value,
+          }));
+        }
+
+        setStoreSession((prev) => {
+          const updated = {
+            ...prev,
+            [field]: field === 'clabeAccount' ? value : value,
+          };
+          persistBankMeta(updated);
+          return updated;
+        });
+      };
+
+      const handleUpdateAnyStoreName = (targetUsername, rawName) => {
+        if (!isAdminUser) return;
+        setStoreNameDrafts((prev) => ({
+          ...prev,
+          [targetUsername]: rawName,
+        }));
+        const cleanName = rawName.trim();
+        if (!cleanName) return;
+
+        if (targetUsername === storeSession.username) {
+          setEditStoreForm((prev) => ({ ...prev, storeName: cleanName }));
+          setAppearanceForm((prev) => ({ ...prev, storeName: cleanName }));
+          setStoreSession((prev) => {
+            const updated = { ...prev, storeName: cleanName };
+            persistBankMeta(updated);
+            return updated;
+          });
+          return;
+        }
+
+        try {
+          const targetKey = `atenea_pos_${targetUsername}`;
+          const existingMetaRaw = localStorage.getItem(`${targetKey}_meta`);
+          const existingMeta = existingMetaRaw ? JSON.parse(existingMetaRaw) : {};
+          localStorage.setItem(
+            `${targetKey}_meta`,
+            JSON.stringify({
+              ...existingMeta,
+              storeName: cleanName,
+            })
+          );
+
+          setStoresList((prev) => {
+            const updatedList = prev.map((st) =>
+              st.username === targetUsername ? { ...st, storeName: cleanName } : st
+            );
+            localStorage.setItem(
+              'atenea_pos_stores_registry',
+              JSON.stringify(updatedList)
+            );
+            return updatedList;
+          });
+        } catch (err) {
+          console.error('Error actualizando nombre de tienda:', err);
+        }
+      };
+
+      const handleConfirmResetData = () => {
+        if (!isAdminUser) {
+          showToast('Solo el usuario administrador puede reiniciar datos', 'error');
+          return;
+        }
+        if (confirmResetMode === 'sales') {
+          setSales([]);
+          try {
+            localStorage.setItem(`${storageKey}_sales`, JSON.stringify([]));
+          } catch (err) {
+            console.error('Error limpiando ventas:', err);
+          }
+          showToast('Historial de ventas reiniciado', 'info');
+        } else if (confirmResetMode === 'factory') {
+          setProducts(INITIAL_PRODUCTS);
+          setSales([]);
+          setCart([]);
+          try {
+            localStorage.setItem(
+              `${storageKey}_products`,
+              JSON.stringify(INITIAL_PRODUCTS)
+            );
+            localStorage.setItem(`${storageKey}_sales`, JSON.stringify([]));
+          } catch (err) {
+            console.error('Error restaurando catálogo:', err);
+          }
+          showToast('Catálogo inicial restaurado', 'info');
+        }
+        setConfirmResetMode(null);
+      };
+
+      const handleBankFieldChange = (field, rawValue) => {
+        const value =
+          field === 'clabeAccount'
+            ? rawValue.replace(/\D/g, '').slice(0, 18)
+            : rawValue;
+
+        setClabeForm((prev) => ({
+          ...prev,
+          [field]: value,
+        }));
+
+        setStoreSession((prev) => {
+          const updated = {
+            ...prev,
+            [field]: field === 'clabeAccount' ? value : value.trim(),
+          };
+          persistBankMeta(updated);
+          return updated;
+        });
+      };
+
+      const handleSaveClabeSettings = (e) => {
+        e.preventDefault();
+        const cleanedClabe = clabeForm.clabeAccount.replace(/\D/g, '').slice(0, 18);
+        const cleanedBank = clabeForm.bankName.trim();
+        const cleanedPhone = clabeForm.storePhone.trim();
+
+        const updatedSession = {
+          ...storeSession,
+          clabeAccount: cleanedClabe,
+          bankName: cleanedBank,
+          storePhone: cleanedPhone,
+        };
+        setStoreSession(updatedSession);
+        persistBankMeta(updatedSession);
+        setIsClabeModalOpen(false);
+        showToast('Cuenta CLABE guardada', 'success');
+      };
+
+      const handleCompleteSale = () => {
+        if (enrichedCart.length === 0) return;
+        if (
+          paymentMethod === 'Efectivo' &&
+          cashReceived !== '' &&
+          parseFloat(cashReceived) < cartTotal
+        ) {
+          showToast('El efectivo recibido es menor al total', 'error');
+          return;
+        }
+
+        const paidAmount =
+          paymentMethod === 'Efectivo' && cashReceived !== ''
+            ? parseFloat(cashReceived)
+            : cartTotal;
+
+        const newSale = {
+          id: `sale-${Date.now()}`,
+          folio: `AT-${Date.now().toString().slice(-6)}`,
+          items: enrichedCart.map((i) => ({
+            productId: i.productId,
+            name: i.name,
+            price: i.price,
+            qty: i.qty,
+            subtotal: i.price * i.qty,
+          })),
+          total: cartTotal,
+          paymentMethod,
+          cashReceived: paidAmount,
+          changeGiven:
+            paymentMethod === 'Efectivo'
+              ? Math.max(0, paidAmount - cartTotal)
+              : 0,
+          customerPhone: customerPhone.trim(),
+          createdAt: new Date().toISOString(),
+        };
+
+        setProducts((prev) =>
+          prev.map((p) => {
+            const soldItem = enrichedCart.find((i) => i.productId === p.id);
+            if (!soldItem) return p;
+            return {
+              ...p,
+              stock: Math.max(0, Number(p.stock || 0) - soldItem.qty),
+            };
+          })
+        );
+
+        setSales((prev) => [newSale, ...prev]);
+        setCart([]);
+        setCashReceived('');
+        setCustomerPhone('');
+        setIsCartOpen(false);
+        setReceiptWhatsappPhone(newSale.customerPhone || '');
+        setSelectedSaleReceipt(newSale);
+        showToast(`Venta cobrada: ${formatCurrency(newSale.total)}`, 'success');
+      };
+
+      const openCreateProductModal = () => {
+        setEditingProduct(null);
+        setProductForm({
+          name: '',
+          category: 'General',
+          price: '',
+          stock: '10',
+          minStock: '5',
+          isFavorite: false,
+          image: '',
+        });
+        setIsProductModalOpen(true);
+      };
+
+      const openEditProductModal = (product) => {
+        setEditingProduct(product);
+        setProductForm({
+          name: product.name || '',
+          category: product.category || 'General',
+          price: String(product.price ?? ''),
+          stock: String(product.stock ?? '0'),
+          minStock: String(product.minStock ?? '5'),
+          isFavorite: Boolean(product.isFavorite),
+          image: product.image || '',
+        });
+        setIsProductModalOpen(true);
+      };
+
+      const handleSaveProduct = (e) => {
+        e.preventDefault();
+        const cleanName = productForm.name.trim();
+        const numericPrice = parseFloat(productForm.price);
+        const numericStock = parseInt(productForm.stock, 10);
+        const numericMinStock = parseInt(productForm.minStock, 10);
+
+        if (!cleanName || isNaN(numericPrice) || isNaN(numericStock)) {
+          showToast('Completa nombre, precio y stock válidos', 'error');
+          return;
+        }
+
+        const finalImage =
+          productForm.image.trim() ||
+          createSvgPlaceholder('#ecfdf5', '#047857', '📦', cleanName.slice(0, 12));
+
+        if (editingProduct) {
+          setProducts((prev) =>
+            prev.map((p) =>
+              p.id === editingProduct.id
+                ? {
+                    ...p,
+                    name: cleanName,
+                    category: productForm.category.trim() || 'General',
+                    price: numericPrice,
+                    stock: Math.max(0, numericStock),
+                    minStock: isNaN(numericMinStock) ? 5 : numericMinStock,
+                    isFavorite: Boolean(productForm.isFavorite),
+                    image: finalImage,
+                  }
+                : p
+            )
+          );
+          showToast('Producto actualizado', 'success');
+        } else {
+          setProducts((prev) => [
+            {
+              id: `prod-${Date.now()}`,
+              name: cleanName,
+              category: productForm.category.trim() || 'General',
+              price: numericPrice,
+              stock: Math.max(0, numericStock),
+              minStock: isNaN(numericMinStock) ? 5 : numericMinStock,
+              isFavorite: Boolean(productForm.isFavorite),
+              image: finalImage,
+            },
+            ...prev,
+          ]);
+          showToast('Producto agregado', 'success');
+        }
+        setIsProductModalOpen(false);
+      };
+
+      const handleQuickRestock = (product, delta) => {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === product.id
+              ? { ...p, stock: Math.max(0, Number(p.stock || 0) + delta) }
+              : p
+          )
+        );
+        showToast(
+          delta > 0
+            ? `+${delta} en ${product.name}`
+            : `${delta} en ${product.name}`,
+          'success'
+        );
+      };
+
+      const handleToggleFavorite = (e, product) => {
+        e.stopPropagation();
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === product.id ? { ...p, isFavorite: !p.isFavorite } : p
+          )
+        );
+      };
+
+      const handleConfirmDeleteProduct = () => {
+        if (!productToDelete) return;
+        setProducts((prev) => prev.filter((p) => p.id !== productToDelete.id));
+        setCart((prev) =>
+          prev.filter((item) => item.productId !== productToDelete.id)
+        );
+        setProductToDelete(null);
+        showToast('Producto eliminado', 'info');
+      };
+
+      const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        if (!loginUsername.trim() || !loginPassword.trim()) {
+          showToast('Ingresa usuario y contraseña', 'error');
+          return;
+        }
+        const cleanUser = loginUsername.trim().toLowerCase();
+        let savedMeta = {};
+        try {
+          const rawMeta = localStorage.getItem(`atenea_pos_${cleanUser}_meta`);
+          if (rawMeta) {
+            savedMeta = JSON.parse(rawMeta);
+          }
+        } catch (err) {
+          console.error('Error leyendo datos de tienda:', err);
+        }
+
+        const nextSession = {
+          username: cleanUser,
+          storeName: savedMeta.storeName || `Tienda ${cleanUser}`,
+          tagline: savedMeta.tagline || 'Listo para cobrar',
+          logoImage: savedMeta.logoImage || '',
+          accentColor: savedMeta.accentColor || '#059669',
+          storePhone: savedMeta.storePhone || '',
+          clabeAccount: savedMeta.clabeAccount || '',
+          bankName: savedMeta.bankName || '',
+        };
+
+        setStoreSession(nextSession);
+        persistBankMeta(nextSession);
+        setIsLoggedIn(true);
+        setLoginPassword('');
+        showToast('Sesión iniciada', 'success');
+      };
+
+      if (!isLoggedIn) {
+        return (
+          <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-800">
+              <div className="bg-slate-950 text-white px-6 py-7 text-center">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center mx-auto mb-3">
+                  <Icon name="shopping-cart" className="w-8 h-8" />
+                </div>
+                <h1 className="text-2xl font-black">{storeSession.storeName || 'Atenea'}</h1>
+                <p className="text-xs text-slate-400 mt-1">Acceso a Caja e Inventario</p>
+              </div>
+              <form onSubmit={handleLoginSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                    Usuario
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                    placeholder="Ingresa tu usuario"
+                    className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-2xl font-bold outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                    Contraseña
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="••••••"
+                    className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-2xl font-bold outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl shadow-lg transition"
+                >
+                  Entrar a la Tienda
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col pb-24">
+          {/* Header superior con señalamientos claros */}
+          <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md px-3.5 py-3">
+            <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  style={{ backgroundColor: storeSession.accentColor || '#059669' }}
+                  className="w-10 h-10 rounded-xl text-slate-950 flex items-center justify-center shrink-0 overflow-hidden"
+                >
+                  {storeSession.logoImage ? (
+                    <img
+                      src={storeSession.logoImage}
+                      alt={storeSession.storeName}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Icon name="store" className="w-6 h-6" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h1 className="text-base sm:text-lg font-black truncate leading-tight">
+                      {storeSession.storeName}
+                    </h1>
+                    {isAdminUser && (
+                      <button
+                        type="button"
+                        onClick={handleOpenQuickRename}
+                        aria-label="Editar nombre de la tienda"
+                        title="Editar nombre de la tienda"
+                        className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 shrink-0 transition"
+                      >
+                        <Icon name="edit" className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-emerald-300 font-semibold truncate">
+                    @{storeSession.username} • {storeSession.tagline || 'Listo para cobrar'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isAdminUser && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSettingsModal('appearance')}
+                    aria-label="Editar color, texto e imágenes (Administrador)"
+                    title="Editar color, texto e imágenes"
+                    className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-2 rounded-xl text-xs font-extrabold transition"
+                  >
+                    <Icon name="tag" className="w-4 h-4" />
+                    <span className="hidden md:inline">Estilo</span>
+                  </button>
+                )}
+
+                {isAdminUser && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSettingsModal('edit')}
+                    aria-label="Configuración y edición de tiendas (Administrador)"
+                    title="Configuración de tiendas (Admin)"
+                    style={{ backgroundColor: storeSession.accentColor || '#059669' }}
+                    className="flex items-center gap-1 hover:opacity-90 text-white border border-white/25 px-2.5 py-2 rounded-xl text-xs font-extrabold transition"
+                  >
+                    <Icon name="edit" className="w-4 h-4" />
+                    <span className="hidden sm:inline">Configurar</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleOpenClabeModal}
+                  aria-label="Configurar cuenta CLABE"
+                  title="Cuenta CLABE"
+                  className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2.5 py-2 rounded-xl text-xs font-extrabold transition"
+                >
+                  <Icon name="transfer" className="w-4 h-4" />
+                  <span className="hidden sm:inline">CLABE</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPwaModalOpen(true)}
+                  aria-label="Instalar aplicación en celular"
+                  title="Instalar en celular"
+                  className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-2 rounded-xl text-xs font-extrabold transition"
+                >
+                  <Icon name="smartphone" className="w-4 h-4" />
+                  <span className="hidden sm:inline">App</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsLoggedIn(false)}
+                  aria-label="Cerrar sesión"
+                  title="Cerrar sesión"
+                  className="flex items-center gap-1 bg-slate-800 hover:bg-rose-950 text-rose-300 border border-slate-700 px-2.5 py-2 rounded-xl text-xs font-extrabold transition"
+                >
+                  <Icon name="logout" className="w-4 h-4" />
+                  <span className="hidden sm:inline">Salir</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Notificación Toast */}
+          {toast && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none">
+              <div
+                className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-white ${
+                  toast.type === 'error'
+                    ? 'bg-rose-600'
+                    : toast.type === 'warning'
+                    ? 'bg-amber-600'
+                    : toast.type === 'info'
+                    ? 'bg-slate-800'
+                    : 'bg-emerald-600'
+                }`}
+              >
+                <Icon
+                  name={toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'check'}
+                  className="w-5 h-5 shrink-0"
+                />
+                <span>{toast.message}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Contenido Principal */}
+          <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 pt-4">
+            {lowStockProducts.length > 0 && activeTab !== 'sales' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyLowStockFilter(true);
+                  setActiveTab('inventory');
+                }}
+                className="w-full mb-4 bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 flex items-center justify-between gap-3 text-left shadow-xs"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Icon name="alert" className="w-5 h-5 text-amber-700 shrink-0" />
+                  <span className="text-xs sm:text-sm font-extrabold text-amber-950">
+                    {lowStockProducts.length} producto(s) con stock bajo
+                  </span>
+                </div>
+                <span className="text-xs font-black bg-amber-400 text-slate-950 px-3 py-1 rounded-xl shrink-0">
+                  Ver stock
+                </span>
+              </button>
+            )}
+
+            {/* VISTA POS */}
+            {activeTab === 'pos' && (
+              <div className="space-y-4">
+                <div className="relative">
+                  <Icon
+                    name="search"
+                    className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar producto..."
+                    className="w-full pl-11 pr-10 py-3 bg-white border-2 border-slate-200 focus:border-emerald-500 rounded-2xl text-sm font-semibold outline-none shadow-xs"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Limpiar búsqueda"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400"
+                    >
+                      <Icon name="x" className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition ${
+                        selectedCategory === cat
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-16">
+                  {filteredProducts.map((product) => {
+                    const stock = Number(product.stock || 0);
+                    const minStock = Number(product.minStock ?? 5);
+                    const isOut = stock <= 0;
+                    const isLow = stock > 0 && stock <= minStock;
+                    const inCart = enrichedCart.find(
+                      (i) => i.productId === product.id
+                    );
+
+                    return (
+                      <div
+                        key={product.id}
+                        onClick={() => !isOut && handleAddToCart(product)}
+                        className={`relative bg-white rounded-2xl border-2 overflow-hidden flex flex-col justify-between shadow-xs transition ${
+                          isOut
+                            ? 'border-slate-200 opacity-65 cursor-not-allowed'
+                            : inCart
+                            ? 'border-emerald-500 cursor-pointer'
+                            : 'border-slate-200 hover:border-emerald-400 cursor-pointer'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleFavorite(e, product)}
+                          aria-label="Marcar favorito"
+                          title="Favorito"
+                          className={`absolute top-2 left-2 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-xs ${
+                            product.isFavorite
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-white/90 text-slate-400'
+                          }`}
+                        >
+                          <Icon name="star" className="w-4 h-4" />
+                        </button>
+
+                        {inCart && (
+                          <div className="absolute top-2 right-2 z-10 bg-emerald-600 text-white text-xs font-black px-2.5 h-7 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                            {inCart.qty} en carrito
+                          </div>
+                        )}
+
+                        <div className="relative aspect-square bg-slate-100 overflow-hidden">
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                'https://placehold.co/240x240/ecfdf5/047857?text=Producto';
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                          <span
+                            className={`absolute bottom-2 left-2 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
+                              isOut
+                                ? 'bg-rose-600 text-white'
+                                : isLow
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {isOut ? 'Agotado' : `${stock} disp.`}
+                          </span>
+                        </div>
+
+                        <div className="p-3 flex-1 flex flex-col justify-between">
+                          <div>
+                            <p className="text-[11px] font-bold text-slate-400 uppercase truncate">
+                              {product.category || 'General'}
+                            </p>
+                            <h3 className="text-sm font-extrabold text-slate-900 line-clamp-2 mt-0.5">
+                              {product.name}
+                            </h3>
+                          </div>
+
+                          <div className="mt-2.5 flex items-center justify-between gap-1">
+                            <span className="text-base sm:text-lg font-black text-emerald-700">
+                              {formatCurrency(product.price)}
+                            </span>
+
+                            {!isOut && (
+                              <div
+                                className="flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={!inCart}
+                                  onClick={() => handleUpdateCartQty(product.id, -1)}
+                                  aria-label={`Quitar uno de ${product.name}`}
+                                  title="Quitar 1"
+                                  className={`w-8 h-8 rounded-xl flex items-center justify-center font-black transition ${
+                                    inCart
+                                      ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 active:scale-90'
+                                      : 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <Icon name="minus" className="w-4 h-4" />
+                                </button>
+                                <span className="min-w-5 text-center text-xs font-black text-slate-800">
+                                  {inCart ? inCart.qty : 0}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddToCart(product)}
+                                  aria-label={`Agregar uno de ${product.name}`}
+                                  title="Agregar 1"
+                                  className="w-8 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-90 text-white flex items-center justify-center font-black transition"
+                                >
+                                  <Icon name="plus" className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Barra flotante inferior de cobro */}
+                {cartItemsCount > 0 && (
+                  <div className="fixed bottom-20 left-0 right-0 z-30 px-4">
+                    <div className="max-w-3xl mx-auto">
+                      <button
+                        type="button"
+                        onClick={() => setIsCartOpen(true)}
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl p-4 shadow-2xl flex items-center justify-between border border-emerald-400 transition"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="bg-slate-950/25 px-3 py-1 rounded-xl font-black text-sm">
+                            {cartItemsCount} {cartItemsCount === 1 ? 'artículo' : 'artículos'}
+                          </span>
+                          <span className="font-extrabold text-sm uppercase">
+                            Cobrar ahora
+                          </span>
+                        </div>
+                        <span className="text-lg font-black">
+                          {formatCurrency(cartTotal)}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VISTA INVENTARIO */}
+            {activeTab === 'inventory' && (
+              <div className="space-y-4 pb-8">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-black text-slate-900">
+                      Inventario ({products.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Ajusta stock o agrega productos
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openCreateProductModal}
+                    className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-4 py-2.5 rounded-2xl text-sm shadow-sm"
+                  >
+                    <Icon name="plus" className="w-4 h-4" />
+                    <span>Agregar</span>
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOnlyLowStockFilter(false)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-extrabold border-2 ${
+                      !onlyLowStockFilter
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyLowStockFilter(true)}
+                    className={`flex-1 py-2 rounded-xl text-xs font-extrabold border-2 ${
+                      onlyLowStockFilter
+                        ? 'bg-amber-400 text-slate-950 border-amber-400'
+                        : 'bg-amber-50 text-amber-900 border-amber-200'
+                    }`}
+                  >
+                    Stock bajo ({lowStockProducts.length})
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {inventoryFilteredProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="font-extrabold text-slate-900 text-sm sm:text-base truncate">
+                            {product.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 font-bold">
+                            {formatCurrency(product.price)} • Stock: {product.stock}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRestock(product, -1)}
+                            aria-label="Restar 1 al stock"
+                            title="Restar 1"
+                            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center"
+                          >
+                            <Icon name="minus" className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRestock(product, 1)}
+                            aria-label="Sumar 1 al stock"
+                            title="Sumar 1"
+                            className="w-8 h-8 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 flex items-center justify-center"
+                          >
+                            <Icon name="plus" className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditProductModal(product)}
+                            aria-label="Editar producto"
+                            title="Editar"
+                            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center"
+                          >
+                            <Icon name="edit" className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setProductToDelete(product)}
+                            aria-label="Eliminar producto"
+                            title="Eliminar"
+                            className="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center"
+                          >
+                            <Icon name="trash" className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* VISTA HISTORIAL Y WHATSAPP */}
+            {activeTab === 'sales' && (
+              <div className="space-y-4 pb-8">
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="bg-slate-900 text-white rounded-2xl p-3.5 col-span-3 sm:col-span-1">
+                    <p className="text-xs text-slate-400 font-bold">Vendido Hoy</p>
+                    <p className="text-xl font-black text-emerald-400 mt-1">
+                      {formatCurrency(dailyMetrics.totalRevenue)}
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200">
+                    <p className="text-xs text-slate-500 font-bold">Tickets</p>
+                    <p className="text-xl font-black text-slate-900 mt-1">
+                      {dailyMetrics.salesCount}
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-3.5 border border-slate-200">
+                    <p className="text-xs text-slate-500 font-bold">Artículos</p>
+                    <p className="text-xl font-black text-slate-900 mt-1">
+                      {dailyMetrics.totalItemsSold}
+                    </p>
+                  </div>
+                </div>
+
+                {sales.length === 0 ? (
+                  <div className="bg-white rounded-3xl p-8 text-center border border-slate-200">
+                    <Icon name="receipt" className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    <p className="font-extrabold text-slate-800">Sin ventas registradas hoy</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {sales.map((sale) => (
+                      <div
+                        key={sale.id}
+                        className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between gap-3"
+                      >
+                        <div
+                          onClick={() => {
+                            setReceiptWhatsappPhone(sale.customerPhone || '');
+                            setSelectedSaleReceipt(sale);
+                          }}
+                          className="cursor-pointer min-w-0 flex-1"
+                        >
+                          <p className="font-extrabold text-sm text-slate-900">
+                            {sale.folio} • {sale.paymentMethod}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {formatDateTime(sale.createdAt)} — {formatCurrency(sale.total)}
+                          </p>
+                        </div>
+
+                        <a
+                          href={buildWhatsappReceiptUrl(sale)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Enviar comprobante por WhatsApp"
+                          title="Enviar por WhatsApp"
+                          className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3 py-2 rounded-xl shrink-0"
+                        >
+                          <Icon name="whatsapp" className="w-4 h-4" />
+                          <span>WhatsApp</span>
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* Botón flotante estilo Mercado Libre / Amazon para abrir el carrito */}
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            aria-label="Abrir carrito de compra"
+            title="Abrir carrito"
+            className="fixed bottom-20 right-4 z-40 w-14 h-14 rounded-full bg-slate-950 hover:bg-slate-800 active:scale-95 text-emerald-400 border-2 border-emerald-400 shadow-2xl flex items-center justify-center transition"
+          >
+            <Icon name="shopping-cart" className="w-6 h-6" />
+            <span
+              className={`absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full text-xs font-black flex items-center justify-center border-2 border-white ${
+                cartItemsCount > 0
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-slate-700 text-slate-200'
+              }`}
+            >
+              {cartItemsCount}
+            </span>
+          </button>
+
+          {/* Barra de navegación inferior */}
+          <nav className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5">
+            <div className="max-w-3xl mx-auto grid grid-cols-3 gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('pos')}
+                className={`flex flex-col items-center justify-center py-2 rounded-2xl text-xs ${
+                  activeTab === 'pos'
+                    ? 'bg-emerald-50 text-emerald-700 font-black'
+                    : 'text-slate-500 font-bold'
+                }`}
+              >
+                <Icon name="shopping-cart" className="w-5 h-5 mb-0.5" />
+                <span>Vender</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('inventory')}
+                className={`flex flex-col items-center justify-center py-2 rounded-2xl text-xs ${
+                  activeTab === 'inventory'
+                    ? 'bg-emerald-50 text-emerald-700 font-black'
+                    : 'text-slate-500 font-bold'
+                }`}
+              >
+                <Icon name="package" className="w-5 h-5 mb-0.5" />
+                <span>Inventario</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('sales')}
+                className={`flex flex-col items-center justify-center py-2 rounded-2xl text-xs ${
+                  activeTab === 'sales'
+                    ? 'bg-emerald-50 text-emerald-700 font-black'
+                    : 'text-slate-500 font-bold'
+                }`}
+              >
+                <Icon name="history" className="w-5 h-5 mb-0.5" />
+                <span>Ventas</span>
+              </button>
+            </div>
+          </nav>
+
+          {/* MODAL CARRITO Y COBRO */}
+          {isCartOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center">
+              <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="shopping-cart" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black text-lg">Carrito ({cartItemsCount})</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCartOpen(false)}
+                    aria-label="Cerrar carrito"
+                    className="p-2 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  {enrichedCart.length === 0 ? (
+                    <p className="text-center text-slate-500 py-8 font-bold">
+                      Tu carrito está vacío. Toca un producto para agregarlo.
+                    </p>
+                  ) : (
+                    enrichedCart.map((item) => (
+                      <div
+                        key={item.productId}
+                        className="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-extrabold text-sm text-slate-900 truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-xs font-bold text-emerald-700">
+                            {formatCurrency(item.price)} c/u • Sub: {formatCurrency(item.price * item.qty)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateCartQty(item.productId, -1)}
+                            aria-label="Restar cantidad"
+                            className="w-9 h-9 rounded-xl bg-white border border-slate-300 flex items-center justify-center font-black"
+                          >
+                            <Icon name="minus" className="w-4 h-4" />
+                          </button>
+                          <span className="w-6 text-center font-black">{item.qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateCartQty(item.productId, 1)}
+                            aria-label="Sumar cantidad"
+                            className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black"
+                          >
+                            <Icon name="plus" className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {enrichedCart.length > 0 && (
+                  <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'Efectivo', icon: 'banknote' },
+                        { id: 'Tarjeta', icon: 'credit-card' },
+                        { id: 'Transferencia', icon: 'transfer' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPaymentMethod(m.id)}
+                          className={`py-2.5 px-2 rounded-xl border-2 flex flex-col items-center gap-1 text-xs font-extrabold ${
+                            paymentMethod === m.id
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                              : 'border-slate-200 bg-white text-slate-600'
+                          }`}
+                        >
+                          <Icon name={m.icon} className="w-4 h-4" />
+                          <span>{m.id}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {paymentMethod === 'Efectivo' && (
+                      <div className="bg-white p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-slate-500 uppercase">
+                            Paga con ($)
+                          </label>
+                          <input
+                            type="number"
+                            value={cashReceived}
+                            onChange={(e) => setCashReceived(e.target.value)}
+                            placeholder={cartTotal.toFixed(2)}
+                            className="w-28 font-black text-base border-b border-slate-300 outline-none py-0.5"
+                          />
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-[11px] font-extrabold text-slate-500 uppercase">
+                            Cambio
+                          </span>
+                          <span className="text-lg font-black text-emerald-600">
+                            {formatCurrency(changeDue)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {paymentMethod === 'Transferencia' && (
+                      <div className="bg-white p-3 rounded-2xl border border-emerald-200 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="block text-[11px] font-extrabold text-emerald-700 uppercase">
+                            CLABE {storeSession.bankName ? `• ${storeSession.bankName}` : ''}
+                          </span>
+                          {storeSession.clabeAccount ? (
+                            <p className="text-sm font-black text-slate-900 tracking-wider truncate">
+                              {storeSession.clabeAccount}
+                            </p>
+                          ) : (
+                            <p className="text-xs font-bold text-slate-500">
+                              Aún no registras tu CLABE
+                            </p>
+                          )}
+                        </div>
+                        {storeSession.clabeAccount ? (
+                          <button
+                            type="button"
+                            onClick={handleCopyClabe}
+                            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-extrabold shrink-0"
+                          >
+                            Copiar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsCartOpen(false);
+                              handleOpenClabeModal();
+                            }}
+                            className="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold shrink-0"
+                          >
+                            Agregar CLABE
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-500 uppercase mb-1">
+                        WhatsApp del Cliente (para enviar comprobante)
+                      </label>
+                      <input
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="Ej. 529611234567"
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCompleteSale}
+                      className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base rounded-2xl shadow-lg"
+                    >
+                      Cobrar {formatCurrency(cartTotal)}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* MODAL COMPROBANTE CON ENVÍO POR WHATSAPP */}
+          {selectedSaleReceipt && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="receipt" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black">Comprobante {selectedSaleReceipt.folio}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSaleReceipt(null)}
+                    aria-label="Cerrar comprobante"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4">
+                  <div className="space-y-1.5 text-sm">
+                    {(selectedSaleReceipt.items || []).map((item, i) => (
+                      <div key={i} className="flex justify-between">
+                        <span className="font-bold text-slate-800">
+                          {item.qty}x {item.name}
+                        </span>
+                        <span className="font-extrabold">
+                          {formatCurrency(item.subtotal)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border-t border-dashed border-slate-300 pt-3 flex justify-between text-lg font-black">
+                    <span>TOTAL</span>
+                    <span className="text-emerald-700">
+                      {formatCurrency(selectedSaleReceipt.total)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                      Número WhatsApp del Cliente
+                    </label>
+                    <input
+                      type="tel"
+                      value={receiptWhatsappPhone}
+                      onChange={(e) => setReceiptWhatsappPhone(e.target.value)}
+                      placeholder="Ej. 529611234567"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold outline-none"
+                    />
+                  </div>
+
+                  <a
+                    href={buildWhatsappReceiptUrl(selectedSaleReceipt, receiptWhatsappPhone)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl flex items-center justify-center gap-2 shadow-md"
+                  >
+                    <Icon name="whatsapp" className="w-5 h-5" />
+                    <span>Mandar Comprobante por WhatsApp</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL CONSULTA RÁPIDA DE PRECIOS */}
+          {isPriceCheckerOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl max-h-[85vh] flex flex-col">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="tag" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black text-lg">Precios</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPriceCheckerOpen(false)}
+                    aria-label="Cerrar consulta de precios"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="p-4 border-b border-slate-200">
+                  <input
+                    type="text"
+                    value={priceCheckerQuery}
+                    onChange={(e) => setPriceCheckerQuery(e.target.value)}
+                    placeholder="Buscar producto..."
+                    className="w-full px-4 py-2.5 bg-slate-100 rounded-xl font-bold outline-none"
+                  />
+                </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                  {priceCheckerResults.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="font-extrabold text-sm text-slate-900">{p.name}</p>
+                        <p className="text-xs text-slate-500 font-bold">Stock: {p.stock}</p>
+                      </div>
+                      <span className="text-lg font-black text-emerald-700">
+                        {formatCurrency(p.price)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL CREAR / EDITAR PRODUCTO */}
+          {isProductModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center">
+              <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <h3 className="font-black text-lg">
+                    {editingProduct ? 'Editar Producto' : 'Nuevo Producto'}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsProductModalOpen(false)}
+                    aria-label="Cerrar modal de producto"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleSaveProduct} className="p-5 space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      Nombre
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={productForm.name}
+                      onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                        Precio
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        required
+                        value={productForm.price}
+                        onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl font-black text-emerald-700 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                        Stock
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        value={productForm.stock}
+                        onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl font-black outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                        Mínimo
+                      </label>
+                      <input
+                        type="number"
+                        value={productForm.minStock}
+                        onChange={(e) => setProductForm({ ...productForm, minStock: e.target.value })}
+                        className="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-xl font-bold outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      Categoría
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SUGGESTED_CATEGORIES.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setProductForm({ ...productForm, category: c })}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                            productForm.category === c
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl"
+                  >
+                    Guardar Producto
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL ELIMINAR PRODUCTO */}
+          {productToDelete && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                  <Icon name="trash" className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">
+                    ¿Eliminar producto?
+                  </h3>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Se borrará <strong>{productToDelete.name}</strong> de tu inventario.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setProductToDelete(null)}
+                    className="py-3 bg-slate-100 text-slate-800 font-extrabold rounded-2xl"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmDeleteProduct}
+                    className="py-3 bg-rose-600 text-white font-extrabold rounded-2xl"
+                  >
+                    Sí, Eliminar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL RÁPIDO PARA EDITAR NOMBRE DE LA TIENDA (ADMIN) */}
+          {isQuickRenameOpen && isAdminUser && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="edit" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black text-base">Editar Nombre de Tienda</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickRenameOpen(false)}
+                    aria-label="Cerrar edición de nombre"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleSaveQuickRename} className="p-5 space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      Nuevo Nombre
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={quickStoreNameInput}
+                      onChange={(e) => setQuickStoreNameInput(e.target.value)}
+                      placeholder="Nombre de la tienda"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl transition"
+                  >
+                    Guardar Nombre
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL INSTALAR APP */}
+          {isPwaModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-black text-lg">Instalar en tu Celular</h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsPwaModalOpen(false)}
+                    aria-label="Cerrar ayuda de instalación"
+                    className="p-1.5 bg-slate-100 rounded-xl"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <p className="text-sm text-slate-600">
+                  Abre tu enlace de GitHub Pages en Chrome o Safari y elige{' '}
+                  <strong>"Agregar a pantalla principal"</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL CUENTA CLABE PARA TRANSFERENCIAS */}
+          {isClabeModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="transfer" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black text-lg">Cuenta CLABE de la Tienda</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsClabeModalOpen(false)}
+                    aria-label="Cerrar configuración de CLABE"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+                <form onSubmit={handleSaveClabeSettings} className="p-5 space-y-3.5">
+                  <p className="text-xs text-slate-500 font-semibold">
+                    Los cambios en tus datos bancarios se guardan automáticamente.
+                  </p>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      CLABE Interbancaria (18 dígitos)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={18}
+                      value={clabeForm.clabeAccount}
+                      onChange={(e) =>
+                        handleBankFieldChange('clabeAccount', e.target.value)
+                      }
+                      placeholder="Ej. 012345678901234567"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-black tracking-wider outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      Banco (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={clabeForm.bankName}
+                      onChange={(e) =>
+                        handleBankFieldChange('bankName', e.target.value)
+                      }
+                      placeholder="Ej. BBVA, Banorte, STP"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                      WhatsApp de la Tienda (opcional)
+                    </label>
+                    <input
+                      type="tel"
+                      value={clabeForm.storePhone}
+                      onChange={(e) =>
+                        handleBankFieldChange('storePhone', e.target.value)
+                      }
+                      placeholder="Ej. 529611234567"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl"
+                  >
+                    Listo
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE CONFIGURACIÓN VARIADA Y GESTIÓN DE TIENDAS (SOLO ADMIN) */}
+          {isSettingsModalOpen && isAdminUser && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon name="store" className="w-5 h-5 text-emerald-400" />
+                    <h3 className="font-black text-lg">Configuración de Tiendas (Admin)</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSettingsModalOpen(false)}
+                    aria-label="Cerrar configuración"
+                    className="p-1.5 bg-slate-800 rounded-xl text-slate-300"
+                  >
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Pestañas internas del centro de configuración */}
+                <div className="grid grid-cols-4 gap-1 p-2.5 bg-slate-100 border-b border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab('edit')}
+                    className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition ${
+                      settingsTab === 'edit'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    Tienda
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab('appearance')}
+                    className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition ${
+                      settingsTab === 'appearance'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    Estilo / Img
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab('create')}
+                    className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition ${
+                      settingsTab === 'create'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    + Nueva
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsTab('tools')}
+                    className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition ${
+                      settingsTab === 'tools'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    Datos
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {/* PESTAÑA APARIENCIA: COLOR, TEXTO E IMÁGENES (SOLO ADMIN) */}
+                  {settingsTab === 'appearance' && (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">
+                          Color Principal de la App
+                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {THEME_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => handleAppearanceFieldChange('accentColor', preset.hex)}
+                              style={{ backgroundColor: preset.hex }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-black text-white flex items-center gap-1.5 border-2 transition ${
+                                appearanceForm.accentColor === preset.hex
+                                  ? 'border-slate-950 scale-105'
+                                  : 'border-transparent opacity-85 hover:opacity-100'
+                              }`}
+                            >
+                              <span>{preset.name}</span>
+                            </button>
+                          ))}
+                          <input
+                            type="color"
+                            aria-label="Elegir color personalizado"
+                            value={appearanceForm.accentColor || '#059669'}
+                            onChange={(e) =>
+                              handleAppearanceFieldChange('accentColor', e.target.value)
+                            }
+                            className="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            Texto de Título (Tienda)
+                          </label>
+                          <input
+                            type="text"
+                            value={appearanceForm.storeName}
+                            onChange={(e) =>
+                              handleAppearanceFieldChange('storeName', e.target.value)
+                            }
+                            placeholder="Nombre de la tienda"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            Texto de Subtítulo / Estado
+                          </label>
+                          <input
+                            type="text"
+                            value={appearanceForm.tagline}
+                            onChange={(e) =>
+                              handleAppearanceFieldChange('tagline', e.target.value)
+                            }
+                            placeholder="Ej. Abierto hoy • Listo para cobrar"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Imagen / Logo de la Tienda (URL)
+                        </label>
+                        <input
+                          type="url"
+                          value={appearanceForm.logoImage}
+                          onChange={(e) =>
+                            handleAppearanceFieldChange('logoImage', e.target.value)
+                          }
+                          placeholder="https://... (deja vacío para usar ícono)"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl text-xs font-bold outline-none"
+                        />
+                      </div>
+
+                      <form
+                        onSubmit={handleApplyProductImage}
+                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5"
+                      >
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase">
+                          Cambiar Imagen de un Producto
+                        </label>
+                        <select
+                          value={appearanceForm.selectedProductId}
+                          onChange={(e) => handleSelectProductForImage(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none"
+                        >
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="url"
+                          value={appearanceForm.productImageUrl}
+                          onChange={(e) =>
+                            setAppearanceForm((prev) => ({
+                              ...prev,
+                              productImageUrl: e.target.value,
+                            }))
+                          }
+                          placeholder="https://... enlace de la foto del producto"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-black rounded-xl transition"
+                        >
+                          Aplicar Imagen al Producto
+                        </button>
+                      </form>
+                    </div>
+                  )}
+
+                  {/* PESTAÑA 1: EDITAR TIENDA ACTIVA Y CAMBIAR ENTRE TIENDAS */}
+                  {settingsTab === 'edit' && (
+                    <div className="space-y-4">
+                      <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase">
+                            Tiendas Activas ({storesList.length})
+                          </label>
+                          <span className="text-[11px] font-bold text-emerald-700">
+                            Edición en vivo
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {storesList.map((st) => {
+                            const isCurrent = st.username === storeSession.username;
+                            const draftVal =
+                              storeNameDrafts[st.username] ??
+                              (isCurrent ? storeSession.storeName : st.storeName) ??
+                              st.username;
+                            return (
+                              <div
+                                key={st.username}
+                                className={`p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                                  isCurrent
+                                    ? 'bg-emerald-50/70 border-emerald-300'
+                                    : 'bg-white border-slate-200'
+                                }`}
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-1.5 mb-1">
+                                    <span className="text-[11px] font-black text-slate-600">
+                                      @{st.username}
+                                    </span>
+                                    {isCurrent && (
+                                      <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-md">
+                                        Activa
+                                      </span>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    aria-label={`Editar nombre de ${st.username}`}
+                                    value={draftVal}
+                                    onChange={(e) =>
+                                      handleUpdateAnyStoreName(st.username, e.target.value)
+                                    }
+                                    placeholder="Nombre de la tienda"
+                                    className="w-full px-3 py-1.5 bg-white border border-slate-300 focus:border-emerald-500 rounded-lg text-xs font-extrabold text-slate-900 outline-none"
+                                  />
+                                </div>
+                                {!isCurrent && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSwitchStore(st.username)}
+                                    className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-extrabold shrink-0 transition"
+                                  >
+                                    Activar
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            Nombre Comercial de la Tienda
+                          </label>
+                          <input
+                            type="text"
+                            value={editStoreForm.storeName}
+                            onChange={(e) =>
+                              handleEditStoreFieldChange('storeName', e.target.value)
+                            }
+                            placeholder="Ej. Abarrotes Atenea Centro"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            CLABE Interbancaria (18 dígitos)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={18}
+                            value={editStoreForm.clabeAccount}
+                            onChange={(e) =>
+                              handleEditStoreFieldChange('clabeAccount', e.target.value)
+                            }
+                            placeholder="012345678901234567"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-black tracking-wider outline-none"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                              Banco
+                            </label>
+                            <input
+                              type="text"
+                              value={editStoreForm.bankName}
+                              onChange={(e) =>
+                                handleEditStoreFieldChange('bankName', e.target.value)
+                              }
+                              placeholder="Ej. BBVA, Banorte"
+                              className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                              WhatsApp de la Tienda
+                            </label>
+                            <input
+                              type="tel"
+                              value={editStoreForm.storePhone}
+                              onChange={(e) =>
+                                handleEditStoreFieldChange('storePhone', e.target.value)
+                              }
+                              placeholder="Ej. 529611234567"
+                              className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-emerald-700 font-bold">
+                        ✓ Guardado automático activado para @{storeSession.username}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* PESTAÑA 2: CREAR NUEVA TIENDA */}
+                  {settingsTab === 'create' && (
+                    <form onSubmit={handleCreateNewStore} className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Identificador / Usuario de la Tienda *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newStoreForm.username}
+                          onChange={(e) =>
+                            setNewStoreForm({ ...newStoreForm, username: e.target.value })
+                          }
+                          placeholder="Ej. sucursal2 o cafeteria"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Nombre de la Nueva Tienda *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newStoreForm.storeName}
+                          onChange={(e) =>
+                            setNewStoreForm({ ...newStoreForm, storeName: e.target.value })
+                          }
+                          placeholder="Ej. Sucursal Norte"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          CLABE de la Nueva Tienda (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={18}
+                          value={newStoreForm.clabeAccount}
+                          onChange={(e) =>
+                            setNewStoreForm({
+                              ...newStoreForm,
+                              clabeAccount: e.target.value.replace(/\D/g, '').slice(0, 18),
+                            })
+                          }
+                          placeholder="18 dígitos"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-black tracking-wider outline-none"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            Banco
+                          </label>
+                          <input
+                            type="text"
+                            value={newStoreForm.bankName}
+                            onChange={(e) =>
+                              setNewStoreForm({ ...newStoreForm, bankName: e.target.value })
+                            }
+                            placeholder="Ej. Nu, BBVA"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                            WhatsApp
+                          </label>
+                          <input
+                            type="tel"
+                            value={newStoreForm.storePhone}
+                            onChange={(e) =>
+                              setNewStoreForm({ ...newStoreForm, storePhone: e.target.value })
+                            }
+                            placeholder="52961..."
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl font-bold outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl shadow-md mt-2"
+                      >
+                        Crear y Activar Tienda
+                      </button>
+                    </form>
+                  )}
+
+                  {/* PESTAÑA 3: HERRAMIENTAS VARIADAS DE TIENDA */}
+                  {settingsTab === 'tools' && (
+                    <div className="space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSettingsModalOpen(false);
+                          setPriceCheckerQuery('');
+                          setIsPriceCheckerOpen(true);
+                        }}
+                        className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-left"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Icon name="tag" className="w-5 h-5 text-emerald-600" />
+                          <div>
+                            <p className="font-extrabold text-sm text-slate-900">
+                              Consulta Rápida de Precios
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              Revisa precios y stock al instante
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-black text-emerald-700">Abrir</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleExportStoreJson}
+                        className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between text-left"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Icon name="receipt" className="w-5 h-5 text-slate-700" />
+                          <div>
+                            <p className="font-extrabold text-sm text-slate-900">
+                              Exportar Respaldo (.JSON)
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              Descarga productos, ventas y datos de la tienda
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-black text-slate-800">Descargar</span>
+                      </button>
+
+                      <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                        <p className="font-extrabold text-sm text-amber-950">
+                          Limpieza y Mantenimiento de Datos
+                        </p>
+                        {!confirmResetMode ? (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmResetMode('sales')}
+                              className="py-2 px-3 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold"
+                            >
+                              Limpiar Ventas
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmResetMode('factory')}
+                              className="py-2 px-3 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-extrabold"
+                            >
+                              Restaurar Catálogo
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="bg-white p-3 rounded-xl border border-amber-300 space-y-2">
+                            <p className="text-xs font-bold text-slate-800">
+                              {confirmResetMode === 'sales'
+                                ? '¿Borrar el historial de ventas de esta tienda?'
+                                : '¿Restaurar productos iniciales y borrar ventas de esta tienda?'}
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResetMode(null)}
+                                className="py-2 bg-slate-100 text-slate-800 rounded-xl text-xs font-extrabold"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleConfirmResetData}
+                                className="py-2 bg-rose-600 text-white rounded-xl text-xs font-extrabold"
+                              >
+                                Confirmar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
