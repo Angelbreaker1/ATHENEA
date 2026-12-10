@@ -28,8 +28,20 @@
         STORES: 'tiendapos_stores_v1',
         ACTIVE_STORE: 'tiendapos_active_store_v1',
         GLOBAL_THEME: 'tiendapos_global_theme_v1',
-        SESSION_USER: 'tiendapos_session_user_v1'
+        CLOUD_CONFIG: 'tiendapos_cloud_config_v1'
       };
+
+      // Configuración opcional para sincronización en navegadores externos (GitHub Pages, etc.)
+      // Si publicas fuera de este entorno, puedes colocar aquí tu configuración JSON de proyecto en la nube.
+      const EXTERNAL_CLOUD_CONFIG = null;
+
+      // Devuelve saludo según la hora actual del día
+      function getTimeGreeting(dateObj = new Date()) {
+        const hour = dateObj.getHours();
+        if (hour >= 5 && hour < 12) return 'Buenos días';
+        if (hour >= 12 && hour < 19) return 'Buenas tardes';
+        return 'Buenas noches';
+      }
 
       // Referencias y funciones de sincronización en la nube (se inicializan cuando hay configuración)
       let cloudApp = null;
@@ -113,7 +125,7 @@
                 if (cloudSyncing) return;
                 if (docSnap.exists()) {
                   const data = docSnap.data();
-                  if (data && data.globalAccent) {
+                  if (data && data.globalAccent && data.globalAccent !== state.globalAccent) {
                     state.globalAccent = data.globalAccent;
                     safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
                     render();
@@ -169,9 +181,28 @@
       // Inicializa autenticación técnica y conexión a la nube de forma segura
       async function initCloudConnection() {
         try {
-          if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
-          const config = JSON.parse(__firebase_config);
-          cloudAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'default-app-id';
+          let rawConfig = null;
+          if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+            rawConfig = __firebase_config;
+          } else if (window.__FIREBASE_CONFIG__) {
+            rawConfig = window.__FIREBASE_CONFIG__;
+          } else if (EXTERNAL_CLOUD_CONFIG) {
+            rawConfig = EXTERNAL_CLOUD_CONFIG;
+          } else {
+            const savedCloud = safeRead(STORAGE_KEYS.CLOUD_CONFIG, null);
+            if (savedCloud && savedCloud.apiKey) {
+              rawConfig = savedCloud;
+            }
+          }
+
+          if (!rawConfig) return;
+          const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+          if (!config || !config.apiKey) return;
+
+          cloudAppId =
+            typeof __app_id !== 'undefined' && __app_id
+              ? __app_id
+              : window.__APP_ID__ || config.appId || 'default-app-id';
 
           const appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
           const authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
@@ -262,7 +293,7 @@
         stores: Array.isArray(initialStores) && initialStores.length > 0 ? initialStores : DEFAULT_STORES,
         activeStoreId: savedActiveId,
         globalAccent: safeRead(STORAGE_KEYS.GLOBAL_THEME, '#059669'),
-        currentUser: safeRead(STORAGE_KEYS.SESSION_USER, null),
+        currentUser: null,
         loginError: '',
         activeView: 'pos', // 'pos' | 'inventory' | 'sales' | 'admin'
         searchQuery: '',
@@ -277,6 +308,7 @@
         newStoreName: '',
         newStoreUsername: '',
         newStorePassword: '',
+        cloudConfigInput: JSON.stringify(safeRead(STORAGE_KEYS.CLOUD_CONFIG, '') || ''),
         toast: null
       };
 
@@ -521,6 +553,7 @@
 
           // Pantalla de login si no hay sesión activa
           if (!state.currentUser) {
+            const greeting = getTimeGreeting();
             root.innerHTML = `
               <div class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
                 <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-800">
@@ -528,6 +561,7 @@
                     <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center text-white font-black text-2xl mb-3" style="background:${state.globalAccent}">
                       TP
                     </div>
+                    <p class="text-xs font-extrabold uppercase tracking-wider mb-1" style="color:${state.globalAccent}">${greeting}</p>
                     <h1 class="text-2xl font-black">TiendaPOS <span style="color:${state.globalAccent}">Pro</span></h1>
                     <p class="text-xs text-slate-400 mt-1">Ingresa con tu usuario y contraseña</p>
                   </div>
@@ -606,9 +640,8 @@
                 if (u === ADMIN_CREDENTIALS.username && p === ADMIN_CREDENTIALS.password) {
                   state.currentUser = { username: 'admin', role: 'admin', label: ADMIN_CREDENTIALS.label };
                   state.loginError = '';
-                  safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
                   subscribeCloudData();
-                  showToast('Bienvenido, Administrador', 'success');
+                  showToast(`${getTimeGreeting()}, Administrador`, 'success');
                   render();
                   return;
                 }
@@ -623,9 +656,8 @@
                   state.currentUser = { username: matchedStore.username, role: 'store', label: matchedStore.name };
                   state.loginError = '';
                   saveStoresState();
-                  safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
                   subscribeCloudData();
-                  showToast(`Bienvenido a ${matchedStore.name}`, 'success');
+                  showToast(`${getTimeGreeting()}, ${matchedStore.name}`, 'success');
                   render();
                   return;
                 }
@@ -642,9 +674,8 @@
                     };
                     state.loginError = '';
                     saveStoresState();
-                    safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
                     subscribeCloudData();
-                    showToast(`Bienvenido a ${targetStore.name}`, 'success');
+                    showToast(`${getTimeGreeting()}, ${targetStore.name}`, 'success');
                     render();
                     return;
                   }
@@ -893,6 +924,13 @@
                         </form>
 
                         <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
+                          <h2 class="text-base font-black">Sincronización entre Navegadores Externos</h2>
+                          <p class="text-xs text-slate-500">Pega aquí tu configuración JSON de nube si abres este enlace fuera del editor (por ejemplo en GitHub Pages) para compartir tiendas y colores entre navegadores.</p>
+                          <textarea id="cloudConfigTextarea" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-[11px] font-mono outline-none">${state.cloudConfigInput}</textarea>
+                          <button id="saveCloudConfigBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Guardar y Conectar Nube</button>
+                        </div>
+
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
                           <h2 class="text-base font-black">Respaldo y Traslado entre Dispositivos</h2>
                           <p class="text-xs text-slate-500">Descarga o restaura un archivo .json con tus tiendas, productos y ventas.</p>
                           <div class="grid grid-cols-2 gap-2 pt-1">
@@ -1045,7 +1083,6 @@
             state.cart = [];
             state.isCartOpen = false;
             state.activeView = 'pos';
-            safeWrite(STORAGE_KEYS.SESSION_USER, null);
             render();
           });
 
@@ -1174,6 +1211,12 @@
           document.getElementById('globalColorPicker')?.addEventListener('input', (e) => {
             state.globalAccent = e.target.value;
             safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
+            syncStateToCloud();
+            render();
+          });
+          document.getElementById('globalColorPicker')?.addEventListener('change', (e) => {
+            state.globalAccent = e.target.value;
+            saveStoresState();
             render();
           });
 
@@ -1247,6 +1290,12 @@
           document.getElementById('newStoreName')?.addEventListener('input', (e) => {
             state.newStoreName = e.target.value;
           });
+          document.getElementById('newStoreUser')?.addEventListener('input', (e) => {
+            state.newStoreUsername = e.target.value;
+          });
+          document.getElementById('newStorePass')?.addEventListener('input', (e) => {
+            state.newStorePassword = e.target.value;
+          });
           document.getElementById('createStoreForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const name = (document.getElementById('newStoreName')?.value || '').trim();
@@ -1268,29 +1317,35 @@
             state.newStoreUsername = '';
             state.newStorePassword = '';
             saveStoresState();
-
-            if (cloudDb && fsMod && cloudAuth?.currentUser) {
-              try {
-                const accDocRef = getPublicDocRef('tiendapos_accounts', username);
-                if (accDocRef) {
-                  await fsMod.setDoc(
-                    accDocRef,
-                    {
-                      username,
-                      storeId: newStore.id,
-                      role: 'store',
-                      passwordHash: await hashSecret(password)
-                    },
-                    { merge: true }
-                  );
-                }
-              } catch (err) {
-                console.error('Error guardando cuenta de tienda en la nube:', err);
-              }
-            }
-
             showToast(`Tienda "${name}" creada y activada`, 'success');
             render();
+          });
+
+          document.getElementById('cloudConfigTextarea')?.addEventListener('input', (e) => {
+            state.cloudConfigInput = e.target.value;
+          });
+
+          document.getElementById('saveCloudConfigBtn')?.addEventListener('click', async () => {
+            try {
+              const raw = (state.cloudConfigInput || '').trim();
+              if (!raw) {
+                safeWrite(STORAGE_KEYS.CLOUD_CONFIG, null);
+                showToast('Configuración de nube limpiada', 'info');
+                return;
+              }
+              const parsed = JSON.parse(raw);
+              if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                showToast('Falta apiKey o projectId en la configuración JSON', 'error');
+                return;
+              }
+              safeWrite(STORAGE_KEYS.CLOUD_CONFIG, parsed);
+              await initCloudConnection();
+              showToast('Conexión en la nube guardada y sincronizada', 'success');
+              render();
+            } catch (err) {
+              console.error('Error guardando configuración de nube:', err);
+              showToast('El JSON de configuración no es válido', 'error');
+            }
           });
 
           document.getElementById('exportBackupBtn')?.addEventListener('click', exportBackupJson);
