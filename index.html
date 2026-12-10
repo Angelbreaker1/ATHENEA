@@ -104,6 +104,7 @@
         selectedCategory: 'Todos',
         cart: [], // [{ productId, name, price, qty }]
         isCartOpen: false,
+        isPriceCheckerOpen: false,
         paymentMethod: 'Efectivo',
         cashReceived: '',
         deleteTargetStoreId: null,
@@ -115,6 +116,63 @@
       };
 
       let toastTimer = null;
+
+      // Mapea la vista o modal actual con un hash de URL distinguible
+      function syncHashFromState() {
+        try {
+          let targetHash = '#pos';
+          if (state.isCartOpen) {
+            targetHash = '#cobro';
+          } else if (state.isPriceCheckerOpen) {
+            targetHash = '#precios';
+          } else if (state.activeView === 'inventory') {
+            targetHash = '#inventory';
+          } else if (state.activeView === 'sales') {
+            targetHash = '#sales';
+          } else if (state.activeView === 'admin') {
+            targetHash = '#admin';
+          }
+
+          if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
+          }
+        } catch (err) {
+          console.error('Error sincronizando hash de URL:', err);
+        }
+      }
+
+      // Aplica la ruta indicada en el hash actual de la URL
+      function applyHashRoute() {
+        try {
+          const rawHash = (window.location.hash || '#pos').toLowerCase();
+          if (rawHash === '#cobro' || rawHash === '#carrito') {
+            state.activeView = 'pos';
+            state.isPriceCheckerOpen = false;
+            state.isCartOpen = true;
+          } else if (rawHash === '#precios') {
+            state.isCartOpen = false;
+            state.isPriceCheckerOpen = true;
+          } else if (rawHash === '#inventory' || rawHash === '#inventario') {
+            state.isCartOpen = false;
+            state.isPriceCheckerOpen = false;
+            state.activeView = 'inventory';
+          } else if (rawHash === '#sales' || rawHash === '#ventas') {
+            state.isCartOpen = false;
+            state.isPriceCheckerOpen = false;
+            state.activeView = 'sales';
+          } else if (rawHash === '#admin' || rawHash === '#ajustes') {
+            state.isCartOpen = false;
+            state.isPriceCheckerOpen = false;
+            state.activeView = state.currentUser?.role === 'admin' ? 'admin' : 'pos';
+          } else {
+            state.isCartOpen = false;
+            state.isPriceCheckerOpen = false;
+            state.activeView = 'pos';
+          }
+        } catch (err) {
+          console.error('Error leyendo ruta hash:', err);
+        }
+      }
 
       // Muestra notificación flotante temporal sin usar alert()
       function showToast(message, type = 'success') {
@@ -293,6 +351,8 @@
         if (!root) return;
 
         try {
+          syncHashFromState();
+
           // Pantalla de login si no hay sesión activa
           if (!state.currentUser) {
             root.innerHTML = `
@@ -407,6 +467,7 @@
                     <p class="text-[11px] text-slate-400">Punto de Venta y Control</p>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
+                    <button id="openPricesBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-extrabold">Precios</button>
                     ${
                       isAdmin
                         ? `<button id="openAdminBtn" class="px-3 py-2 rounded-xl text-xs font-extrabold text-white" style="background:${state.globalAccent}">Tiendas (${state.stores.length})</button>`
@@ -694,6 +755,35 @@
                   : ''
               }
 
+              <!-- Modal de consulta rápida de precios -->
+              ${
+                state.isPriceCheckerOpen
+                  ? `<div class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 shadow-2xl max-h-[85vh] flex flex-col">
+                        <div class="flex items-center justify-between">
+                          <h3 class="text-lg font-black">Consulta de Precios</h3>
+                          <button id="closePricesBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-extrabold">Cerrar</button>
+                        </div>
+                        <div class="overflow-y-auto space-y-2 flex-1">
+                          ${products
+                            .map(
+                              (p) => `
+                              <div class="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                                <div>
+                                  <p class="text-xs font-extrabold text-slate-900">${p.name}</p>
+                                  <p class="text-[11px] text-slate-500">${p.category || 'General'} • Stock: ${p.stock}</p>
+                                </div>
+                                <span class="text-base font-black" style="color:${state.globalAccent}">${formatMoney(p.price)}</span>
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>
+                      </div>
+                    </div>`
+                  : ''
+              }
+
               <!-- Navegación inferior -->
               <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-3 py-2">
                 <div class="max-w-4xl mx-auto grid ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'} gap-2">
@@ -730,6 +820,16 @@
 
           document.getElementById('openAdminBtn')?.addEventListener('click', () => {
             state.activeView = 'admin';
+            render();
+          });
+
+          document.getElementById('openPricesBtn')?.addEventListener('click', () => {
+            state.isPriceCheckerOpen = true;
+            render();
+          });
+
+          document.getElementById('closePricesBtn')?.addEventListener('click', () => {
+            state.isPriceCheckerOpen = false;
             render();
           });
 
@@ -941,7 +1041,15 @@
         }
       }
 
-      window.addEventListener('DOMContentLoaded', render);
+      window.addEventListener('hashchange', () => {
+        applyHashRoute();
+        render();
+      });
+
+      window.addEventListener('DOMContentLoaded', () => {
+        applyHashRoute();
+        render();
+      });
     })();
   </script>
 </body>
