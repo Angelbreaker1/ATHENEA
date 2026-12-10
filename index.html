@@ -253,6 +253,13 @@
         }
       ];
 
+      // Catálogo precargado base editable para asignar a tiendas nuevas o restaurar en una tienda
+      const PRELOADED_PRODUCTS_TEMPLATE = [
+        { name: 'Refresco Cola 600ml', category: 'Bebidas', price: 20.0, stock: 24, minStock: 6, favorite: true },
+        { name: 'Pan de Caja Blanco', category: 'Abarrotes', price: 42.0, stock: 12, minStock: 4, favorite: true },
+        { name: 'Huevos Paquete 12pz', category: 'Lácteos', price: 48.0, stock: 10, minStock: 3, favorite: false },
+        { name: 'Jabón de Tocador', category: 'Higiene', price: 19.5, stock: 20, minStock: 5, favorite: false }
+      ];
       // Lectura segura de localStorage con manejo de errores
       function safeRead(key, fallback) {
         try {
@@ -293,6 +300,11 @@
         stores: Array.isArray(initialStores) && initialStores.length > 0 ? initialStores : DEFAULT_STORES,
         activeStoreId: savedActiveId,
         globalAccent: safeRead(STORAGE_KEYS.GLOBAL_THEME, '#059669'),
+        showPriceCheckerHeader: true,
+        preloadedTemplate: PRELOADED_PRODUCTS_TEMPLATE.map((item, idx) => ({
+          ...item,
+          id: `tpl-${idx + 1}`
+        })),
         currentUser: null,
         loginError: '',
         activeView: 'pos', // 'pos' | 'inventory' | 'sales' | 'admin'
@@ -308,6 +320,11 @@
         newStoreName: '',
         newStoreUsername: '',
         newStorePassword: '',
+        includePreloadedInNewStore: true,
+        newTemplateName: '',
+        newTemplateCategory: 'General',
+        newTemplatePrice: '',
+        newTemplateStock: '',
         cloudConfigInput: JSON.stringify(safeRead(STORAGE_KEYS.CLOUD_CONFIG, '') || ''),
         toast: null
       };
@@ -583,9 +600,6 @@
                     <button type="submit" class="w-full py-3.5 rounded-2xl text-white font-black text-base shadow-lg transition active:scale-[0.99]" style="background:${state.globalAccent}">
                       Entrar al Sistema
                     </button>
-                    <p class="text-[11px] text-slate-500 text-center">
-                      Demo Administrador: <strong>admin</strong> / <strong>123</strong> • Tienda 1: <strong>tienda1</strong> / <strong>123</strong>
-                    </p>
                   </form>
                 </div>
               </div>
@@ -729,7 +743,11 @@
                     <p class="text-[11px] text-slate-400">Punto de Venta y Control</p>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <button id="openPricesBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-extrabold">Precios</button>
+                    ${
+                      state.showPriceCheckerHeader
+                        ? `<button id="openPricesBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-extrabold">Precios</button>`
+                        : ''
+                    }
                     ${
                       isAdmin
                         ? `<button id="openAdminBtn" class="px-3 py-2 rounded-xl text-xs font-extrabold text-white" style="background:${state.globalAccent}">Tiendas (${state.stores.length})</button>`
@@ -875,6 +893,18 @@
                             </div>
                             <input id="globalColorPicker" type="color" value="${state.globalAccent}" class="w-12 h-11 rounded-xl border border-slate-300 cursor-pointer shrink-0" />
                           </div>
+
+                          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <div>
+                              <p class="text-xs font-extrabold text-slate-800">Botón rápido "Precios" en encabezado</p>
+                              <p class="text-[11px] text-slate-500">Muestra u oculta el acceso rápido a consulta de precios</p>
+                            </div>
+                            <button id="togglePriceBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-extrabold ${
+                              state.showPriceCheckerHeader
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-200 text-slate-700'
+                            }">${state.showPriceCheckerHeader ? 'Visible' : 'Oculto'}</button>
+                          </div>
                         </div>
 
                         <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3">
@@ -882,7 +912,7 @@
                           ${state.stores
                             .map(
                               (st) => `
-                              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                                 <div class="flex flex-wrap items-center gap-2">
                                   <input data-rename-id="${st.id}" type="text" value="${st.name}" class="store-rename-input flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-extrabold" />
                                   <button data-activate-id="${st.id}" class="activate-store-btn px-3 py-2 rounded-xl text-xs font-extrabold ${
@@ -894,7 +924,17 @@
                                       : ''
                                   }
                                 </div>
-                                <p class="text-[11px] text-slate-500 font-semibold">Usuario: <strong>${st.username}</strong> • Contraseña configurada</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  <div class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                                    Usuario: <strong>${st.username}</strong>
+                                  </div>
+                                  <input data-pass-id="${st.id}" type="text" value="${st.password || ''}" placeholder="Contraseña de tienda" class="store-pass-input px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <button data-load-tpl-id="${st.id}" type="button" class="load-tpl-store-btn px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold">Cargar Precargados</button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <input data-bank-id="${st.id}" type="text" value="${st.bank || ''}" placeholder="Banco para transferencia" class="store-bank-input px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <input data-clabe-id="${st.id}" type="text" value="${st.clabe || ''}" placeholder="CLABE o cuenta de cobro" class="store-clabe-input px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                </div>
                                 ${
                                   state.deleteTargetStoreId === st.id
                                     ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
@@ -913,6 +953,39 @@
                             .join('')}
                         </div>
 
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3">
+                          <div class="flex items-center justify-between gap-2">
+                            <div>
+                              <h2 class="text-base font-black">Productos Precargados Editables (${state.preloadedTemplate.length})</h2>
+                              <p class="text-xs text-slate-500">Edita precios, stock o agrega artículos base para nuevas tiendas</p>
+                            </div>
+                          </div>
+
+                          <form id="addTemplateProdForm" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <input id="tplProdName" type="text" required value="${state.newTemplateName}" placeholder="Producto" class="col-span-2 sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="tplProdCat" type="text" value="${state.newTemplateCategory}" placeholder="Categoría" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="tplProdPrice" type="number" step="0.01" required value="${state.newTemplatePrice}" placeholder="Precio $" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="tplProdStock" type="number" required value="${state.newTemplateStock}" placeholder="Stock" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <button type="submit" class="col-span-2 sm:col-span-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">+ Agregar a Precargados</button>
+                          </form>
+
+                          <div class="space-y-2 max-h-64 overflow-y-auto">
+                            ${state.preloadedTemplate
+                              .map(
+                                (tpl) => `
+                                <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                  <input data-tpl-name="${tpl.id}" type="text" value="${tpl.name}" class="tpl-edit-name sm:col-span-4 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <input data-tpl-cat="${tpl.id}" type="text" value="${tpl.category || 'General'}" class="tpl-edit-cat sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <input data-tpl-price="${tpl.id}" type="number" step="0.01" value="${tpl.price}" class="tpl-edit-price sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <input data-tpl-stock="${tpl.id}" type="number" value="${tpl.stock}" class="tpl-edit-stock sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
+                                  <button data-tpl-del="${tpl.id}" type="button" class="tpl-del-btn sm:col-span-1 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold">X</button>
+                                </div>
+                              `
+                              )
+                              .join('')}
+                          </div>
+                        </div>
+
                         <form id="createStoreForm" class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
                           <h2 class="text-base font-black">Crear Nueva Tienda</h2>
                           <input id="newStoreName" type="text" required value="${state.newStoreName}" placeholder="Nombre de la tienda" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
@@ -920,6 +993,10 @@
                             <input id="newStoreUser" type="text" required value="${state.newStoreUsername}" placeholder="Usuario de acceso" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
                             <input id="newStorePass" type="password" required value="${state.newStorePassword}" placeholder="Contraseña" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
                           </div>
+                          <label class="flex items-center gap-2 text-xs font-bold text-slate-700 pt-1 cursor-pointer">
+                            <input id="includePreloadedCheck" type="checkbox" ${state.includePreloadedInNewStore ? 'checked' : ''} class="rounded" />
+                            <span>Incluir productos precargados editables al crear esta tienda</span>
+                          </label>
                           <button type="submit" class="w-full py-3 rounded-xl text-white text-xs font-black" style="background:${state.globalAccent}">Crear y Activar Tienda</button>
                         </form>
 
@@ -1208,6 +1285,16 @@
           });
 
           // Administración de tiendas
+          document.getElementById('togglePriceBtn')?.addEventListener('click', () => {
+            state.showPriceCheckerHeader = !state.showPriceCheckerHeader;
+            if (!state.showPriceCheckerHeader) state.isPriceCheckerOpen = false;
+            showToast(
+              state.showPriceCheckerHeader ? 'Botón Precios visible' : 'Botón Precios oculto',
+              'info'
+            );
+            render();
+          });
+
           document.getElementById('globalColorPicker')?.addEventListener('input', (e) => {
             state.globalAccent = e.target.value;
             safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
@@ -1230,6 +1317,202 @@
                 target.name = nextName;
                 saveStoresState();
                 showToast('Nombre actualizado', 'success');
+                render();
+              }
+            });
+          });
+
+          document.querySelectorAll('.store-pass-input').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-pass-id');
+              const nextPass = e.target.value.trim();
+              if (!nextPass) return;
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.password = nextPass;
+                saveStoresState();
+                showToast(`Contraseña actualizada para ${target.name}`, 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.store-bank-input').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-bank-id');
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.bank = e.target.value.trim();
+                saveStoresState();
+                showToast('Banco guardado', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.store-clabe-input').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-clabe-id');
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.clabe = e.target.value.trim();
+                saveStoresState();
+                showToast('CLABE guardada', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.load-tpl-store-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-load-tpl-id');
+              const target = state.stores.find((s) => s.id === id);
+              if (!target) return;
+              target.products = Array.isArray(target.products) ? target.products : [];
+              const imported = state.preloadedTemplate.map((tpl, idx) => ({
+                id: `p-tpl-${Date.now()}-${idx}`,
+                name: tpl.name,
+                category: tpl.category || 'General',
+                price: Number(tpl.price || 0),
+                stock: Number(tpl.stock || 0),
+                minStock: Number(tpl.minStock || 5),
+                favorite: Boolean(tpl.favorite)
+              }));
+              target.products = [...imported, ...target.products];
+              saveStoresState();
+              showToast(`Productos precargados agregados a ${target.name}`, 'success');
+              render();
+            });
+          });
+
+          document.getElementById('tplProdName')?.addEventListener('input', (e) => {
+            state.newTemplateName = e.target.value;
+          });
+          document.getElementById('tplProdCat')?.addEventListener('input', (e) => {
+            state.newTemplateCategory = e.target.value;
+          });
+          document.getElementById('tplProdPrice')?.addEventListener('input', (e) => {
+            state.newTemplatePrice = e.target.value;
+          });
+          document.getElementById('tplProdStock')?.addEventListener('input', (e) => {
+            state.newTemplateStock = e.target.value;
+          });
+
+          document.getElementById('addTemplateProdForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = (state.newTemplateName || '').trim();
+            const category = (state.newTemplateCategory || '').trim() || 'General';
+            const price = parseFloat(state.newTemplatePrice || '0');
+            const stock = parseInt(state.newTemplateStock || '0', 10);
+            if (!name || isNaN(price) || isNaN(stock)) return;
+
+            state.preloadedTemplate.unshift({
+              id: 'tpl-' + Date.now(),
+              name,
+              category,
+              price,
+              stock,
+              minStock: 5,
+              favorite: false
+            });
+            state.newTemplateName = '';
+            state.newTemplatePrice = '';
+            state.newTemplateStock = '';
+            showToast('Producto precargado añadido', 'success');
+            render();
+          });
+
+          document.querySelectorAll('.tpl-edit-name').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-tpl-name');
+              const tpl = state.preloadedTemplate.find((item) => item.id === id);
+              if (tpl && e.target.value.trim()) {
+                tpl.name = e.target.value.trim();
+                showToast('Producto precargado actualizado', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.tpl-edit-cat').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-tpl-cat');
+              const tpl = state.preloadedTemplate.find((item) => item.id === id);
+              if (tpl) {
+                tpl.category = e.target.value.trim() || 'General';
+                showToast('Categoría precargada actualizada', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.tpl-edit-price').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-tpl-price');
+              const tpl = state.preloadedTemplate.find((item) => item.id === id);
+              const val = parseFloat(e.target.value);
+              if (tpl && !isNaN(val) && val >= 0) {
+                tpl.price = val;
+                showToast('Precio precargado actualizado', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.tpl-edit-stock').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-tpl-stock');
+              const tpl = state.preloadedTemplate.find((item) => item.id === id);
+              const val = parseInt(e.target.value, 10);
+              if (tpl && !isNaN(val) && val >= 0) {
+                tpl.stock = val;
+                showToast('Stock precargado actualizado', 'success');
+              }
+            });
+          });
+
+          document.querySelectorAll('.tpl-del-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-tpl-del');
+              state.preloadedTemplate = state.preloadedTemplate.filter((item) => item.id !== id);
+              showToast('Producto precargado eliminado', 'info');
+              render();
+            });
+          });
+
+          document.getElementById('includePreloadedCheck')?.addEventListener('change', (e) => {
+            state.includePreloadedInNewStore = Boolean(e.target.checked);
+          });
+          document.getElementById('globalColorPicker')?.addEventListener('change', (e) => {
+            state.globalAccent = e.target.value;
+            saveStoresState();
+            render();
+          });
+
+          document.querySelectorAll('.store-rename-input').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-rename-id');
+              const nextName = e.target.value.trim();
+              if (!nextName) return;
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.name = nextName;
+                saveStoresState();
+                showToast('Nombre actualizado', 'success');
+                render();
+              }
+            });
+          });
+
+          document.querySelectorAll('.save-pass-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-savepass-id');
+              if (!id) return;
+              const inputEl = document.querySelector(`.store-pass-input[data-pass-id="${id}"]`);
+              const nextPass = (inputEl?.value || '').trim();
+              if (!nextPass) {
+                showToast('Escribe una contraseña válida', 'error');
+                return;
+              }
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.password = nextPass;
+                saveStoresState();
+                showToast(`Contraseña actualizada para ${target.name}`, 'success');
                 render();
               }
             });
@@ -1303,12 +1586,26 @@
             const password = document.getElementById('newStorePass')?.value || '';
             if (!name || !username || !password) return;
 
+            const initialProducts = state.includePreloadedInNewStore
+              ? state.preloadedTemplate.map((tpl, idx) => ({
+                  id: `p-${Date.now()}-${idx}`,
+                  name: tpl.name,
+                  category: tpl.category || 'General',
+                  price: Number(tpl.price || 0),
+                  stock: Number(tpl.stock || 0),
+                  minStock: Number(tpl.minStock || 5),
+                  favorite: Boolean(tpl.favorite)
+                }))
+              : [];
+
             const newStore = {
               id: 'tienda-' + Date.now(),
               name,
               username,
               password,
-              products: [],
+              bank: '',
+              clabe: '',
+              products: initialProducts,
               sales: []
             };
             state.stores.push(newStore);
