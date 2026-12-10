@@ -28,7 +28,8 @@
         STORES: 'tiendapos_stores_v1',
         ACTIVE_STORE: 'tiendapos_active_store_v1',
         GLOBAL_THEME: 'tiendapos_global_theme_v1',
-        CLOUD_CONFIG: 'tiendapos_cloud_config_v1'
+        CLOUD_CONFIG: 'tiendapos_cloud_config_v1',
+        ADMIN_PASSWORD: 'tiendapos_admin_password_v1'
       };
 
       // Configuración opcional para sincronización en navegadores externos (GitHub Pages, etc.)
@@ -87,6 +88,7 @@
         try {
           if (unsubCloudStores) unsubCloudStores();
           if (unsubCloudGlobal) unsubCloudGlobal();
+          if (unsubCloudAdmin) unsubCloudAdmin();
 
           const storesCol = getPublicColRef('tiendapos_stores');
           if (storesCol) {
@@ -137,6 +139,26 @@
               }
             );
           }
+
+          const adminMetaDoc = getPublicDocRef('tiendapos_meta', 'admin_auth');
+          if (adminMetaDoc) {
+            unsubCloudAdmin = fsMod.onSnapshot(
+              adminMetaDoc,
+              (docSnap) => {
+                if (cloudSyncing) return;
+                if (docSnap.exists()) {
+                  const data = docSnap.data();
+                  if (data && data.password && data.password !== ADMIN_CREDENTIALS.password) {
+                    ADMIN_CREDENTIALS.password = String(data.password);
+                    safeWrite(STORAGE_KEYS.ADMIN_PASSWORD, ADMIN_CREDENTIALS.password);
+                  }
+                }
+              },
+              (err) => {
+                console.error('Error escuchando contraseña de admin en la nube:', err);
+              }
+            );
+          }
         } catch (err) {
           console.error('Error al suscribir datos en la nube:', err);
         }
@@ -157,6 +179,10 @@
           const globalDoc = getPublicDocRef('tiendapos_meta', 'global_theme');
           if (globalDoc) {
             await fsMod.setDoc(globalDoc, { globalAccent: state.globalAccent }, { merge: true });
+          }
+          const adminMetaDoc = getPublicDocRef('tiendapos_meta', 'admin_auth');
+          if (adminMetaDoc) {
+            await fsMod.setDoc(adminMetaDoc, { password: ADMIN_CREDENTIALS.password }, { merge: true });
           }
         } catch (err) {
           console.error('Error sincronizando con la nube:', err);
@@ -227,10 +253,10 @@
         }
       }
 
-      // Credenciales base del administrador
+      // Credenciales base del administrador (con contraseña persistente editable)
       const ADMIN_CREDENTIALS = {
         username: 'admin',
-        password: '123',
+        password: safeRead(STORAGE_KEYS.ADMIN_PASSWORD, '123') || '123',
         label: 'Administrador'
       };
 
@@ -325,13 +351,16 @@
         newTemplateCategory: 'General',
         newTemplatePrice: '',
         newTemplateStock: '',
+        newAdminPasswordInput: '',
+        confirmAdminPasswordInput: '',
         cloudConfigInput: JSON.stringify(safeRead(STORAGE_KEYS.CLOUD_CONFIG, '') || ''),
         toast: null
       };
 
       let toastTimer = null;
+      let unsubCloudAdmin = null;
 
-      // Mapea la vista o modal actual con un hash de URL distinguible
+      // Sincroniza el hash de la URL con la vista o modal actual de la aplicación
       function syncHashFromState() {
         try {
           let targetHash = '#pos';
@@ -622,6 +651,15 @@
                 let cloudMatchedStore = null;
                 if (cloudDb && fsMod && cloudAuth?.currentUser) {
                   try {
+                    const adminMetaDoc = getPublicDocRef('tiendapos_meta', 'admin_auth');
+                    if (adminMetaDoc) {
+                      const adminSnap = await fsMod.getDoc(adminMetaDoc);
+                      if (adminSnap.exists() && adminSnap.data()?.password) {
+                        ADMIN_CREDENTIALS.password = String(adminSnap.data().password);
+                        safeWrite(STORAGE_KEYS.ADMIN_PASSWORD, ADMIN_CREDENTIALS.password);
+                      }
+                    }
+
                     const storesCol = getPublicColRef('tiendapos_stores');
                     if (storesCol) {
                       const snap = await fsMod.getDocs(storesCol);
@@ -904,6 +942,18 @@
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : 'bg-slate-200 text-slate-700'
                             }">${state.showPriceCheckerHeader ? 'Visible' : 'Oculto'}</button>
+                          </div>
+
+                          <div class="pt-2 border-t border-slate-100 space-y-2">
+                            <div>
+                              <p class="text-xs font-extrabold text-slate-800">Cambiar contraseña de administrador</p>
+                              <p class="text-[11px] text-slate-500">Aplica para iniciar sesión como admin y para confirmar borrado de tiendas</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input id="newAdminPassInput" type="password" value="${state.newAdminPasswordInput}" placeholder="Nueva contraseña" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                              <input id="confirmAdminPassInput" type="password" value="${state.confirmAdminPasswordInput}" placeholder="Confirmar contraseña" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                              <button id="saveAdminPassBtn" type="button" class="py-2 px-3 rounded-xl text-white text-xs font-black" style="background:${state.globalAccent}">Guardar Contraseña</button>
+                            </div>
                           </div>
                         </div>
 
@@ -1285,6 +1335,36 @@
           });
 
           // Administración de tiendas
+          document.getElementById('newAdminPassInput')?.addEventListener('input', (e) => {
+            state.newAdminPasswordInput = e.target.value;
+          });
+
+          document.getElementById('confirmAdminPassInput')?.addEventListener('input', (e) => {
+            state.confirmAdminPasswordInput = e.target.value;
+          });
+
+          document.getElementById('saveAdminPassBtn')?.addEventListener('click', async () => {
+            const nextPass = (state.newAdminPasswordInput || '').trim();
+            const confirmPass = (state.confirmAdminPasswordInput || '').trim();
+
+            if (!nextPass || nextPass.length < 3) {
+              showToast('Escribe una contraseña de al menos 3 caracteres', 'error');
+              return;
+            }
+            if (nextPass !== confirmPass) {
+              showToast('Las contraseñas no coinciden', 'error');
+              return;
+            }
+
+            ADMIN_CREDENTIALS.password = nextPass;
+            safeWrite(STORAGE_KEYS.ADMIN_PASSWORD, nextPass);
+            state.newAdminPasswordInput = '';
+            state.confirmAdminPasswordInput = '';
+            await syncStateToCloud();
+            showToast('Contraseña de administrador actualizada', 'success');
+            render();
+          });
+
           document.getElementById('togglePriceBtn')?.addEventListener('click', () => {
             state.showPriceCheckerHeader = !state.showPriceCheckerHeader;
             if (!state.showPriceCheckerHeader) state.isPriceCheckerOpen = false;
