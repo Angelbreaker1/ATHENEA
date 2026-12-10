@@ -108,6 +108,9 @@
         cashReceived: '',
         deleteTargetStoreId: null,
         deleteConfirmPassword: '',
+        newStoreName: '',
+        newStoreUsername: '',
+        newStorePassword: '',
         toast: null
       };
 
@@ -134,6 +137,62 @@
       function saveStoresState() {
         safeWrite(STORAGE_KEYS.STORES, state.stores);
         safeWrite(STORAGE_KEYS.ACTIVE_STORE, state.activeStoreId);
+        safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
+      }
+
+      // Exporta un respaldo JSON completo de tiendas, inventario y ventas
+      function exportBackupJson() {
+        try {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            globalAccent: state.globalAccent,
+            activeStoreId: state.activeStoreId,
+            stores: state.stores
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `respaldo-tiendapos-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('Respaldo .json descargado', 'success');
+        } catch (err) {
+          console.error('Error al exportar respaldo:', err);
+          showToast('No se pudo descargar el respaldo', 'error');
+        }
+      }
+
+      // Importa un respaldo JSON para pasar datos entre dispositivos
+      function importBackupJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(String(event.target?.result || '{}'));
+            if (!Array.isArray(parsed.stores) || parsed.stores.length === 0) {
+              showToast('El archivo no contiene tiendas válidas', 'error');
+              return;
+            }
+            state.stores = parsed.stores;
+            state.activeStoreId = parsed.stores.some((s) => s.id === parsed.activeStoreId)
+              ? parsed.activeStoreId
+              : parsed.stores[0].id;
+            if (parsed.globalAccent) {
+              state.globalAccent = parsed.globalAccent;
+            }
+            state.cart = [];
+            saveStoresState();
+            showToast('Respaldo restaurado correctamente', 'success');
+            render();
+          } catch (err) {
+            console.error('Error al importar respaldo:', err);
+            showToast('Archivo JSON inválido', 'error');
+          }
+        };
+        reader.readAsText(file);
       }
 
       // Agrega o incrementa producto en el carrito
@@ -478,10 +537,20 @@
                     ? `
                       <div class="space-y-4">
                         <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3">
-                          <h2 class="text-base font-black">Color Global para Todas las Tiendas</h2>
-                          <div class="flex items-center gap-3">
-                            <input id="globalColorPicker" type="color" value="${state.globalAccent}" class="w-12 h-11 rounded-xl border border-slate-300 cursor-pointer" />
-                            <span class="text-xs font-bold text-slate-600">Aplica al instante en todas las tiendas y pantallas.</span>
+                          <div class="flex items-center justify-between gap-2">
+                            <div>
+                              <h2 class="text-base font-black">Centro de Configuración Global</h2>
+                              <p class="text-xs text-slate-500">Color, tiendas activas, altas/bajas protegidas y respaldo</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-extrabold">Admin</span>
+                          </div>
+
+                          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <div>
+                              <p class="text-xs font-extrabold text-slate-800">Color principal para todas las tiendas</p>
+                              <p class="text-[11px] text-slate-500">Se aplica en todas las tiendas y botones principales</p>
+                            </div>
+                            <input id="globalColorPicker" type="color" value="${state.globalAccent}" class="w-12 h-11 rounded-xl border border-slate-300 cursor-pointer shrink-0" />
                           </div>
                         </div>
 
@@ -494,8 +563,8 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                   <input data-rename-id="${st.id}" type="text" value="${st.name}" class="store-rename-input flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-extrabold" />
                                   <button data-activate-id="${st.id}" class="activate-store-btn px-3 py-2 rounded-xl text-xs font-extrabold ${
-                                    st.id === activeStore.id ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-800'
-                                  }">${st.id === activeStore.id ? 'Activa' : 'Activar'}</button>
+                                    st.id === activeStore.id ? 'text-white' : 'bg-slate-200 text-slate-800'
+                                  }" style="${st.id === activeStore.id ? `background:${state.globalAccent}` : ''}">${st.id === activeStore.id ? 'Activa' : 'Activar'}</button>
                                   ${
                                     state.stores.length > 1
                                       ? `<button data-delstore-id="${st.id}" class="delstore-btn px-3 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold">Borrar</button>`
@@ -523,13 +592,25 @@
 
                         <form id="createStoreForm" class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
                           <h2 class="text-base font-black">Crear Nueva Tienda</h2>
-                          <input id="newStoreName" type="text" required placeholder="Nombre de la tienda" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                          <input id="newStoreName" type="text" required value="${state.newStoreName}" placeholder="Nombre de la tienda" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
                           <div class="grid grid-cols-2 gap-2">
-                            <input id="newStoreUser" type="text" required placeholder="Usuario de acceso" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
-                            <input id="newStorePass" type="password" required placeholder="Contraseña" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="newStoreUser" type="text" required value="${state.newStoreUsername}" placeholder="Usuario de acceso" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="newStorePass" type="password" required value="${state.newStorePassword}" placeholder="Contraseña" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
                           </div>
                           <button type="submit" class="w-full py-3 rounded-xl text-white text-xs font-black" style="background:${state.globalAccent}">Crear y Activar Tienda</button>
                         </form>
+
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
+                          <h2 class="text-base font-black">Respaldo y Traslado entre Dispositivos</h2>
+                          <p class="text-xs text-slate-500">Descarga o restaura un archivo .json con tus tiendas, productos y ventas.</p>
+                          <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button id="exportBackupBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Exportar JSON</button>
+                            <label class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold text-center cursor-pointer border border-slate-300">
+                              Importar JSON
+                              <input id="importBackupInput" type="file" accept="application/json,.json" class="hidden" />
+                            </label>
+                          </div>
+                        </div>
                       </div>
                     `
                     : ''
@@ -615,7 +696,7 @@
 
               <!-- Navegación inferior -->
               <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-3 py-2">
-                <div class="max-w-4xl mx-auto grid grid-cols-3 gap-2">
+                <div class="max-w-4xl mx-auto grid ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'} gap-2">
                   <button data-nav="pos" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
                     state.activeView === 'pos' ? 'text-white' : 'bg-slate-100 text-slate-700'
                   }" style="${state.activeView === 'pos' ? `background:${state.globalAccent}` : ''}">Vender</button>
@@ -625,6 +706,13 @@
                   <button data-nav="sales" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
                     state.activeView === 'sales' ? 'text-white' : 'bg-slate-100 text-slate-700'
                   }" style="${state.activeView === 'sales' ? `background:${state.globalAccent}` : ''}">Ventas</button>
+                  ${
+                    isAdmin
+                      ? `<button data-nav="admin" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
+                          state.activeView === 'admin' ? 'text-white' : 'bg-slate-100 text-slate-700'
+                        }" style="${state.activeView === 'admin' ? `background:${state.globalAccent}` : ''}">Ajustes</button>`
+                      : ''
+                  }
                 </div>
               </nav>
             </div>
@@ -804,24 +892,16 @@
             render();
           });
 
-          document.getElementById('confirmDelStoreBtn')?.addEventListener('click', () => {
-            if (state.deleteConfirmPassword !== ADMIN_CREDENTIALS.password) {
-              showToast('Contraseña de administrador incorrecta', 'error');
-              return;
-            }
-            if (state.stores.length <= 1) {
-              showToast('Debe quedar al menos una tienda', 'warning');
-              return;
-            }
-            state.stores = state.stores.filter((s) => s.id !== state.deleteTargetStoreId);
-            if (!state.stores.some((s) => s.id === state.activeStoreId)) {
-              state.activeStoreId = state.stores[0].id;
-            }
-            state.deleteTargetStoreId = null;
-            state.deleteConfirmPassword = '';
-            saveStoresState();
-            showToast('Tienda eliminada', 'info');
-            render();
+          document.getElementById('newStoreName')?.addEventListener('input', (e) => {
+            state.newStoreName = e.target.value;
+          });
+
+          document.getElementById('newStoreUser')?.addEventListener('input', (e) => {
+            state.newStoreUsername = e.target.value;
+          });
+
+          document.getElementById('newStorePass')?.addEventListener('input', (e) => {
+            state.newStorePassword = e.target.value;
           });
 
           document.getElementById('createStoreForm')?.addEventListener('submit', (e) => {
@@ -841,9 +921,19 @@
             };
             state.stores.push(newStore);
             state.activeStoreId = newStore.id;
+            state.newStoreName = '';
+            state.newStoreUsername = '';
+            state.newStorePassword = '';
             saveStoresState();
             showToast(`Tienda "${name}" creada y activada`, 'success');
             render();
+          });
+
+          document.getElementById('exportBackupBtn')?.addEventListener('click', exportBackupJson);
+
+          document.getElementById('importBackupInput')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) importBackupJson(file);
           });
         } catch (err) {
           console.error('Error al renderizar:', err);
