@@ -5,13 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TiendaPOS Pro - Punto de Venta Móvil</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    }
+    /* Estilos base y scrollbar oculto para barras horizontales en móvil */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -21,11 +16,14 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 antialiased selection:bg-emerald-200 selection:text-emerald-950">
+<body class="bg-slate-100 text-slate-900 font-sans antialiased">
   <div id="app"></div>
 
   <script>
     (function () {
+      'use strict';
+
+      // Claves de almacenamiento local para respaldo y sesión rápida
       const STORAGE_KEYS = {
         STORES: 'tiendapos_stores_v1',
         ACTIVE_STORE: 'tiendapos_active_store_v1',
@@ -33,151 +31,57 @@
         SESSION_USER: 'tiendapos_session_user_v1'
       };
 
+      // Credenciales base del administrador
+      const ADMIN_CREDENTIALS = {
+        username: 'admin',
+        password: '123',
+        label: 'Administrador'
+      };
+
+      // Tienda inicial por defecto si no existe ninguna registrada
       const DEFAULT_STORES = [
         {
-          id: 'tienda-central',
-          name: 'TiendaPOS Central',
-          tagline: 'Punto de Venta y Cobro Rápido',
-          clabe: '012180015489632145',
-          bank: 'BBVA',
-          whatsapp: '',
-          logoText: 'TP',
+          id: 'tienda-principal',
+          name: 'Tienda Central',
+          username: 'tienda1',
+          password: '123',
+          clabe: '',
+          bank: '',
           products: [
-            {
-              id: 'p-1',
-              name: 'Café Molido Artesanal 500g',
-              category: 'Bebidas',
-              price: 145,
-              stock: 16,
-              minStock: 5,
-              favorite: true,
-              image: 'https://placehold.co/320x320/ecfdf5/065f46?text=Cafe+500g'
-            },
-            {
-              id: 'p-2',
-              name: 'Agua Mineral Natural 600ml',
-              category: 'Bebidas',
-              price: 18.5,
-              stock: 34,
-              minStock: 8,
-              favorite: true,
-              image: 'https://placehold.co/320x320/f0f9ff/075985?text=Agua+600ml'
-            },
-            {
-              id: 'p-3',
-              name: 'Galletas Integrales de Avena',
-              category: 'Abarrotes',
-              price: 32,
-              stock: 4,
-              minStock: 6,
-              favorite: false,
-              image: 'https://placehold.co/320x320/fffbeb/92400e?text=Galletas'
-            },
-            {
-              id: 'p-4',
-              name: 'Leche Entera 1L',
-              category: 'Lácteos',
-              price: 29,
-              stock: 14,
-              minStock: 5,
-              favorite: true,
-              image: 'https://placehold.co/320x320/f8fafc/1e293b?text=Leche+1L'
-            }
-          ],
-          sales: []
-        },
-        {
-          id: 'sucursal-norte',
-          name: 'Sucursal Norte',
-          tagline: 'Servicio rápido y transferencias',
-          clabe: '072180009876543210',
-          bank: 'Banorte',
-          whatsapp: '',
-          logoText: 'SN',
-          products: [
-            {
-              id: 'pn-1',
-              name: 'Refresco Cola 600ml',
-              category: 'Bebidas',
-              price: 22,
-              stock: 25,
-              minStock: 6,
-              favorite: true,
-              image: 'https://placehold.co/320x320/fef2f2/991b1b?text=Refresco+600ml'
-            },
-            {
-              id: 'pn-2',
-              name: 'Pan Artesanal Caja',
-              category: 'Panadería',
-              price: 54,
-              stock: 3,
-              minStock: 4,
-              favorite: false,
-              image: 'https://placehold.co/320x320/faf5ff/6b21a8?text=Pan+Caja'
-            }
+            { id: 'p1', name: 'Café Molido 500g', category: 'Bebidas', price: 145.0, stock: 15, minStock: 5, favorite: true },
+            { id: 'p2', name: 'Agua Natural 600ml', category: 'Bebidas', price: 18.0, stock: 30, minStock: 8, favorite: true },
+            { id: 'p3', name: 'Galletas Avena', category: 'Abarrotes', price: 28.5, stock: 4, minStock: 5, favorite: false },
+            { id: 'p4', name: 'Leche Entera 1L', category: 'Lácteos', price: 29.0, stock: 12, minStock: 5, favorite: true }
           ],
           sales: []
         }
       ];
 
-      const USERS = {
-        admin: { username: 'admin', password: '123', role: 'admin', label: 'Administrador' },
-        cajero: { username: 'cajero', password: '123', role: 'user', label: 'Cajero' }
-      };
-
+      // Lectura segura de localStorage con manejo de errores
       function safeRead(key, fallback) {
         try {
           const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : fallback;
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed !== null && parsed !== undefined ? parsed : fallback;
         } catch (err) {
+          console.error('Error leyendo almacenamiento local:', err);
           return fallback;
         }
       }
 
+      // Escritura segura en localStorage
       function safeWrite(key, value) {
         try {
           localStorage.setItem(key, JSON.stringify(value));
         } catch (err) {
-          // Ignorar errores de cuota de almacenamiento
+          console.error('Error guardando en almacenamiento local:', err);
         }
       }
 
-      const state = {
-        currentUser: safeRead(STORAGE_KEYS.SESSION_USER, null),
-        loginError: '',
-        stores: safeRead(STORAGE_KEYS.STORES, DEFAULT_STORES),
-        activeStoreId: safeRead(STORAGE_KEYS.ACTIVE_STORE, DEFAULT_STORES[0].id),
-        globalAccent: safeRead(STORAGE_KEYS.GLOBAL_THEME, '#059669'),
-        route: window.location.hash || '#pos',
-        search: '',
-        category: 'Todos',
-        cart: [],
-        isCartOpen: false,
-        paymentMethod: 'Efectivo',
-        cashReceived: '',
-        isSettingsOpen: false,
-        settingsTab: 'store',
-        newStoreName: '',
-        newStoreClabe: '',
-        newStoreBank: '',
-        editingStoreNames: {},
-        toast: null
-      };
-
-      let toastTimer = null;
-
-      function showToast(message, type = 'success') {
-        if (toastTimer) clearTimeout(toastTimer);
-        state.toast = { message, type };
-        render();
-        toastTimer = setTimeout(() => {
-          state.toast = null;
-          render();
-        }, 2800);
-      }
-
-      function formatMXN(amount) {
-        const num = Number(amount) || 0;
+      // Formateador de moneda en pesos mexicanos
+      function formatMoney(value) {
+        const num = Number(value) || 0;
         return new Intl.NumberFormat('es-MX', {
           style: 'currency',
           currency: 'MXN',
@@ -185,80 +89,90 @@
         }).format(num);
       }
 
-      function getActiveStore() {
-        return (
-          state.stores.find((s) => s.id === state.activeStoreId) ||
-          state.stores[0] ||
-          DEFAULT_STORES[0]
-        );
-      }
+      // Estado central de la aplicación
+      const initialStores = safeRead(STORAGE_KEYS.STORES, DEFAULT_STORES);
+      const savedActiveId = safeRead(STORAGE_KEYS.ACTIVE_STORE, initialStores[0]?.id || 'tienda-principal');
 
-      function updateActiveStore(updater) {
-        state.stores = state.stores.map((store) => {
-          if (store.id !== getActiveStore().id) return store;
-          return typeof updater === 'function' ? updater(store) : { ...store, ...updater };
-        });
-        safeWrite(STORAGE_KEYS.STORES, state.stores);
-      }
+      const state = {
+        stores: Array.isArray(initialStores) && initialStores.length > 0 ? initialStores : DEFAULT_STORES,
+        activeStoreId: savedActiveId,
+        globalAccent: safeRead(STORAGE_KEYS.GLOBAL_THEME, '#059669'),
+        currentUser: safeRead(STORAGE_KEYS.SESSION_USER, null),
+        loginError: '',
+        activeView: 'pos', // 'pos' | 'inventory' | 'sales' | 'admin'
+        searchQuery: '',
+        selectedCategory: 'Todos',
+        cart: [], // [{ productId, name, price, qty }]
+        isCartOpen: false,
+        paymentMethod: 'Efectivo',
+        cashReceived: '',
+        deleteTargetStoreId: null,
+        deleteConfirmPassword: '',
+        toast: null
+      };
 
-      function setRoute(nextRoute) {
-        state.route = nextRoute;
-        if (window.location.hash !== nextRoute) {
-          window.history.replaceState(null, '', nextRoute);
-        }
+      let toastTimer = null;
+
+      // Muestra notificación flotante temporal sin usar alert()
+      function showToast(message, type = 'success') {
+        if (toastTimer) clearTimeout(toastTimer);
+        state.toast = { message, type };
         render();
+        toastTimer = setTimeout(() => {
+          state.toast = null;
+          render();
+        }, 3000);
       }
 
-      function copyToClipboard(text, label) {
-        if (!text) {
-          showToast('No hay dato para copiar', 'warning');
-          return;
-        }
-        const tempInput = document.createElement('input');
-        tempInput.value = text;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        showToast(`${label} copiado al portapapeles`, 'success');
+      // Obtiene la tienda activa actualmente
+      function getActiveStore() {
+        const found = state.stores.find((s) => s.id === state.activeStoreId);
+        return found || state.stores[0];
       }
 
-      function addToCart(productId) {
-        const store = getActiveStore();
-        const product = store.products.find((p) => p.id === productId);
-        if (!product || product.stock <= 0) {
+      // Guarda cambios en tiendas y persiste en localStorage
+      function saveStoresState() {
+        safeWrite(STORAGE_KEYS.STORES, state.stores);
+        safeWrite(STORAGE_KEYS.ACTIVE_STORE, state.activeStoreId);
+      }
+
+      // Agrega o incrementa producto en el carrito
+      function addToCart(product) {
+        const available = Number(product.stock || 0);
+        if (available <= 0) {
           showToast('Producto sin stock disponible', 'error');
           return;
         }
-        const existing = state.cart.find((c) => c.id === product.id);
+        const existing = state.cart.find((item) => item.productId === product.id);
         if (existing) {
-          if (existing.qty >= product.stock) {
-            showToast('Alcanzaste el stock máximo del producto', 'warning');
+          if (existing.qty >= available) {
+            showToast(`Máximo disponible: ${available}`, 'warning');
             return;
           }
           existing.qty += 1;
         } else {
           state.cart.push({
-            id: product.id,
+            productId: product.id,
             name: product.name,
-            price: Number(product.price),
+            price: Number(product.price || 0),
             qty: 1
           });
         }
         render();
       }
 
+      // Cambia cantidad de un artículo en el carrito
       function changeCartQty(productId, delta) {
         const store = getActiveStore();
-        const product = store.products.find((p) => p.id === productId);
-        const maxStock = product ? Number(product.stock) : 999;
+        const prod = store?.products?.find((p) => p.id === productId);
+        const maxStock = prod ? Number(prod.stock || 0) : 0;
 
         state.cart = state.cart
           .map((item) => {
-            if (item.id !== productId) return item;
+            if (item.productId !== productId) return item;
             const nextQty = item.qty + delta;
             if (nextQty > maxStock) {
-              showToast(`Solo hay ${maxStock} disponibles`, 'warning');
+              showToast(`Solo hay ${maxStock} en existencia`, 'warning');
               return item;
             }
             return { ...item, qty: nextQty };
@@ -267,821 +181,677 @@
         render();
       }
 
-      function getCartTotal() {
-        return state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-      }
+      // Cobra la venta, descuenta inventario y guarda el ticket
+      function completeSale() {
+        const store = getActiveStore();
+        if (!store || state.cart.length === 0) return;
 
-      function getCartCount() {
-        return state.cart.reduce((sum, item) => sum + item.qty, 0);
-      }
-
-      function checkoutSale() {
-        if (state.cart.length === 0) return;
-        const total = getCartTotal();
-        const received =
+        const total = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+        const paid =
           state.paymentMethod === 'Efectivo' && state.cashReceived !== ''
             ? parseFloat(state.cashReceived)
             : total;
 
-        if (state.paymentMethod === 'Efectivo' && (isNaN(received) || received < total)) {
+        if (state.paymentMethod === 'Efectivo' && (isNaN(paid) || paid < total)) {
           showToast('El efectivo recibido es menor al total', 'error');
           return;
         }
 
-        const change = state.paymentMethod === 'Efectivo' ? Math.max(0, received - total) : 0;
-        const store = getActiveStore();
-
-        const updatedProducts = store.products.map((prod) => {
-          const bought = state.cart.find((c) => c.id === prod.id);
-          if (!bought) return prod;
+        // Descontar stock en la tienda activa
+        store.products = store.products.map((p) => {
+          const inCart = state.cart.find((c) => c.productId === p.id);
+          if (!inCart) return p;
           return {
-            ...prod,
-            stock: Math.max(0, Number(prod.stock) - bought.qty)
+            ...p,
+            stock: Math.max(0, Number(p.stock || 0) - inCart.qty)
           };
         });
 
-        const saleRecord = {
-          id: 'v-' + Date.now().toString().slice(-6),
-          date: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
-          items: state.cart.map((c) => ({ ...c })),
+        // Registrar venta en historial de la tienda activa
+        const newSale = {
+          id: 'sale-' + Date.now(),
+          folio: 'V-' + String(Date.now()).slice(-6),
+          date: new Date().toLocaleString('es-MX'),
+          items: state.cart.map((c) => ({ ...c, subtotal: c.price * c.qty })),
           total,
           paymentMethod: state.paymentMethod,
-          change
+          received: paid,
+          change: state.paymentMethod === 'Efectivo' ? Math.max(0, paid - total) : 0
         };
 
-        updateActiveStore({
-          products: updatedProducts,
-          sales: [saleRecord, ...(store.sales || [])]
-        });
-
+        store.sales = Array.isArray(store.sales) ? [newSale, ...store.sales] : [newSale];
         state.cart = [];
         state.cashReceived = '';
         state.isCartOpen = false;
-        showToast(`Cobro completado por ${formatMXN(total)}`, 'success');
-      }
-
-      function shareWhatsAppReceipt(sale) {
-        const store = getActiveStore();
-        const lines = [
-          `*${store.name}*`,
-          `Folio: ${sale.id} (${sale.date})`,
-          '------------------------',
-          ...sale.items.map((i) => `${i.qty}x ${i.name} - ${formatMXN(i.price * i.qty)}`),
-          '------------------------',
-          `*Total:* ${formatMXN(sale.total)}`,
-          `Pago: ${sale.paymentMethod}`
-        ];
-        if (sale.paymentMethod === 'Transferencia' && store.clabe) {
-          lines.push(`CLABE: ${store.clabe}${store.bank ? ' (' + store.bank + ')' : ''}`);
-        }
-        const text = encodeURIComponent(lines.join('\n'));
-        const phone = (store.whatsapp || '').replace(/\D/g, '');
-        const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
-        window.open(url, '_blank', 'noopener,noreferrer');
-      }
-
-      window.addEventListener('hashchange', () => {
-        state.route = window.location.hash || '#pos';
+        saveStoresState();
+        showToast(`Venta cobrada por ${formatMoney(total)}`, 'success');
         render();
-      });
-
-      function renderLoginScreen() {
-        return `
-          <div class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-800">
-              <div class="bg-slate-950 text-white p-6 text-center">
-                <div class="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center font-black text-xl text-slate-950" style="background:${state.globalAccent}">
-                  POS
-                </div>
-                <h1 class="text-2xl font-black tracking-tight">TiendaPOS Pro</h1>
-                <p class="text-xs text-slate-400 mt-1">Inicia sesión con tu usuario y contraseña</p>
-              </div>
-              <form id="loginForm" class="p-6 space-y-4">
-                ${
-                  state.loginError
-                    ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">${state.loginError}</div>`
-                    : ''
-                }
-                <div>
-                  <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1.5">Usuario</label>
-                  <input id="loginUser" type="text" required autocomplete="username" placeholder="admin o cajero" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 outline-none text-sm font-bold" />
-                </div>
-                <div>
-                  <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1.5">Contraseña</label>
-                  <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 outline-none text-sm font-bold" />
-                </div>
-                <button type="submit" class="w-full py-3.5 rounded-2xl text-white font-black text-sm shadow-lg transition active:scale-[0.99]" style="background:${state.globalAccent}">
-                  Entrar a la Tienda
-                </button>
-                <p class="text-[11px] text-slate-500 text-center">
-                  Demo: usuario <strong>admin</strong> o <strong>cajero</strong> • contraseña <strong>123</strong>
-                </p>
-              </form>
-            </div>
-          </div>
-        `;
       }
 
+      // Renderiza toda la interfaz de forma segura
       function render() {
-        const container = document.getElementById('app');
-        if (!container) return;
+        const root = document.getElementById('app');
+        if (!root) return;
 
-        if (!state.currentUser) {
-          container.innerHTML = renderLoginScreen();
-          const form = document.getElementById('loginForm');
-          if (form) {
-            form.addEventListener('submit', (e) => {
-              e.preventDefault();
-              const u = (document.getElementById('loginUser').value || '').trim().toLowerCase();
-              const p = document.getElementById('loginPass').value || '';
-              const found = USERS[u];
-              if (found && found.password === p) {
-                state.currentUser = { username: found.username, role: found.role, label: found.label };
-                state.loginError = '';
-                safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
-                showToast(`Bienvenido, ${found.label}`, 'success');
-                render();
-              } else {
+        try {
+          // Pantalla de login si no hay sesión activa
+          if (!state.currentUser) {
+            root.innerHTML = `
+              <div class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+                <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-800">
+                  <div class="bg-slate-950 text-white px-6 py-7 text-center">
+                    <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center text-white font-black text-2xl mb-3" style="background:${state.globalAccent}">
+                      TP
+                    </div>
+                    <h1 class="text-2xl font-black">TiendaPOS <span style="color:${state.globalAccent}">Pro</span></h1>
+                    <p class="text-xs text-slate-400 mt-1">Ingresa con tu usuario y contraseña</p>
+                  </div>
+
+                  <form id="loginForm" class="p-6 space-y-4">
+                    ${
+                      state.loginError
+                        ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">${state.loginError}</div>`
+                        : ''
+                    }
+                    <div>
+                      <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Usuario</label>
+                      <input id="loginUser" type="text" required placeholder="admin o usuario de tienda" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 font-bold outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Contraseña</label>
+                      <input id="loginPass" type="password" required placeholder="••••••" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 font-bold outline-none" />
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-2xl text-white font-black text-base shadow-lg transition active:scale-[0.99]" style="background:${state.globalAccent}">
+                      Entrar al Sistema
+                    </button>
+                    <p class="text-[11px] text-slate-500 text-center">
+                      Demo Administrador: <strong>admin</strong> / <strong>123</strong> • Tienda 1: <strong>tienda1</strong> / <strong>123</strong>
+                    </p>
+                  </form>
+                </div>
+              </div>
+            `;
+
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+              loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const u = (document.getElementById('loginUser')?.value || '').trim().toLowerCase();
+                const p = document.getElementById('loginPass')?.value || '';
+
+                if (u === ADMIN_CREDENTIALS.username && p === ADMIN_CREDENTIALS.password) {
+                  state.currentUser = { username: 'admin', role: 'admin', label: ADMIN_CREDENTIALS.label };
+                  state.loginError = '';
+                  safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
+                  showToast('Bienvenido, Administrador', 'success');
+                  return;
+                }
+
+                const matchedStore = state.stores.find(
+                  (s) => (s.username || '').toLowerCase() === u && s.password === p
+                );
+                if (matchedStore) {
+                  state.activeStoreId = matchedStore.id;
+                  state.currentUser = { username: matchedStore.username, role: 'store', label: matchedStore.name };
+                  state.loginError = '';
+                  saveStoresState();
+                  safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
+                  showToast(`Bienvenido a ${matchedStore.name}`, 'success');
+                  return;
+                }
+
                 state.loginError = 'Usuario o contraseña incorrectos.';
                 render();
-              }
-            });
+              });
+            }
+            return;
           }
-          return;
-        }
 
-        const isAdmin = state.currentUser.role === 'admin';
-        const store = getActiveStore();
-        const total = getCartTotal();
-        const count = getCartCount();
-        const currentView = state.route.startsWith('#') ? state.route : '#pos';
+          const activeStore = getActiveStore();
+          const isAdmin = state.currentUser.role === 'admin';
+          const products = Array.isArray(activeStore?.products) ? activeStore.products : [];
+          const sales = Array.isArray(activeStore?.sales) ? activeStore.sales : [];
 
-        const categories = ['Todos', ...new Set((store.products || []).map((p) => p.category || 'General'))];
-        const filteredProducts = (store.products || []).filter((p) => {
-          const matchesCat = state.category === 'Todos' || (p.category || 'General') === state.category;
-          const matchesSearch = !state.search.trim() || p.name.toLowerCase().includes(state.search.trim().toLowerCase());
-          return matchesCat && matchesSearch;
-        });
+          const categories = ['Todos', ...Array.from(new Set(products.map((p) => p.category || 'General')))];
+          const filteredProducts = products.filter((p) => {
+            const matchesCat = state.selectedCategory === 'Todos' || (p.category || 'General') === state.selectedCategory;
+            const matchesQuery =
+              !state.searchQuery.trim() ||
+              (p.name || '').toLowerCase().includes(state.searchQuery.trim().toLowerCase());
+            return matchesCat && matchesQuery;
+          });
 
-        const cashNum = parseFloat(state.cashReceived);
-        const changePreview =
-          state.paymentMethod === 'Efectivo' && !isNaN(cashNum) && cashNum >= total
-            ? cashNum - total
-            : 0;
+          const cartCount = state.cart.reduce((acc, i) => acc + i.qty, 0);
+          const cartTotal = state.cart.reduce((acc, i) => acc + i.price * i.qty, 0);
+          const cashNum = parseFloat(state.cashReceived);
+          const changeVal = !isNaN(cashNum) && cashNum >= cartTotal ? cashNum - cartTotal : 0;
 
-        container.innerHTML = `
-          <div class="min-h-screen flex flex-col pb-24">
-            <!-- Encabezado superior: solo muestra el nombre de la tienda -->
-            <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 shadow-md">
-              <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
-                <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm text-slate-950 shrink-0" style="background:${state.globalAccent}">
-                    ${(store.name || 'TP').slice(0, 2).toUpperCase()}
-                  </div>
-                  <div class="min-w-0">
-                    <h1 class="text-base sm:text-lg font-black truncate leading-tight">${store.name}</h1>
-                    <p class="text-[11px] text-slate-400 truncate">${store.tagline || 'Punto de Venta'}</p>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${
-                    isAdmin
-                      ? `<button id="openSettingsBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white border border-slate-700 transition active:scale-95">
-                          Configurar
-                        </button>`
-                      : `<button id="openBankBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-emerald-300 border border-slate-700 transition active:scale-95">
-                          CLABE
-                        </button>`
-                  }
-                  <button id="logoutBtn" class="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-xs font-extrabold text-rose-200 border border-rose-800/60 transition active:scale-95">
-                    Salir
-                  </button>
-                </div>
-              </div>
-            </header>
-
-            ${
-              state.toast
-                ? `<div class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none">
-                    <div class="px-4 py-3 rounded-2xl text-white text-xs sm:text-sm font-extrabold shadow-xl text-center ${
+          root.innerHTML = `
+            <div class="min-h-screen flex flex-col pb-24">
+              ${
+                state.toast
+                  ? `<div class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl text-white text-sm font-extrabold shadow-xl ${
                       state.toast.type === 'error'
                         ? 'bg-rose-600'
                         : state.toast.type === 'warning'
                         ? 'bg-amber-500 text-slate-950'
-                        : 'bg-emerald-600'
-                    }">${state.toast.message}</div>
-                  </div>`
-                : ''
-            }
-
-            <!-- Contenido principal según enlace (#pos, #cobro, #inventory, #sales) -->
-            <main class="flex-1 max-w-4xl w-full mx-auto px-3.5 pt-4 space-y-4">
-              <!-- Navegación de enlaces distinguibles -->
-              <div class="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
-                <a href="#pos" class="nav-link py-2 px-2 rounded-xl text-center text-xs font-extrabold transition ${
-                  currentView === '#pos' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }" style="${currentView === '#pos' ? `background:${state.globalAccent}` : ''}">Inicio</a>
-                <a href="#cobro" class="nav-link py-2 px-2 rounded-xl text-center text-xs font-extrabold transition ${
-                  currentView === '#cobro' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }" style="${currentView === '#cobro' ? `background:${state.globalAccent}` : ''}">Cobro (${count})</a>
-                <a href="#inventory" class="nav-link py-2 px-2 rounded-xl text-center text-xs font-extrabold transition ${
-                  currentView === '#inventory' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }" style="${currentView === '#inventory' ? `background:${state.globalAccent}` : ''}">Inventario</a>
-                <a href="#sales" class="nav-link py-2 px-2 rounded-xl text-center text-xs font-extrabold transition ${
-                  currentView === '#sales' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }" style="${currentView === '#sales' ? `background:${state.globalAccent}` : ''}">Ventas</a>
-              </div>
-
-              ${
-                currentView === '#pos'
-                  ? `
-                    <div class="space-y-3">
-                      <input id="searchInput" type="text" value="${state.search}" placeholder="Buscar producto..." class="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 focus:border-emerald-500 outline-none text-sm font-semibold shadow-xs" />
-                      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                        ${categories
-                          .map(
-                            (cat) => `<button data-cat="${cat}" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
-                              state.category === cat
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-white text-slate-600 border border-slate-200'
-                            }">${cat}</button>`
-                          )
-                          .join('')}
-                      </div>
-
-                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        ${filteredProducts
-                          .map((prod) => {
-                            const inCart = state.cart.find((c) => c.id === prod.id);
-                            const outOfStock = Number(prod.stock) <= 0;
-                            return `
-                              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col justify-between">
-                                <div>
-                                  <div class="relative aspect-square bg-slate-100">
-                                    <img src="${prod.image || 'https://placehold.co/320x320/f1f5f9/334155?text=Producto'}" alt="${prod.name}" onerror="this.src='https://placehold.co/320x320/f1f5f9/334155?text=Producto'" class="w-full h-full object-cover" />
-                                    <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
-                                      outOfStock ? 'bg-rose-600 text-white' : 'bg-slate-900/85 text-white'
-                                    }">${outOfStock ? 'Agotado' : prod.stock + ' disp.'}</span>
-                                    ${
-                                      inCart
-                                        ? `<span class="absolute top-2 right-2 w-7 h-7 rounded-full text-white text-xs font-black flex items-center justify-center shadow" style="background:${state.globalAccent}">${inCart.qty}</span>`
-                                        : ''
-                                    }
-                                  </div>
-                                  <div class="p-3">
-                                    <p class="text-[10px] font-extrabold uppercase text-slate-400">${prod.category || 'General'}</p>
-                                    <h3 class="text-sm font-extrabold text-slate-900 line-clamp-2 mt-0.5">${prod.name}</h3>
-                                  </div>
-                                </div>
-                                <div class="px-3 pb-3 flex items-center justify-between gap-2">
-                                  <span class="text-base font-black text-slate-900">${formatMXN(prod.price)}</span>
-                                  <div class="flex items-center gap-1">
-                                    ${
-                                      inCart
-                                        ? `<button data-minus="${prod.id}" class="qty-minus w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-800 flex items-center justify-center">-</button>`
-                                        : ''
-                                    }
-                                    <button data-add="${prod.id}" ${outOfStock ? 'disabled' : ''} class="qty-add w-8 h-8 rounded-xl text-white font-black flex items-center justify-center disabled:opacity-40" style="background:${state.globalAccent}">+</button>
-                                  </div>
-                                </div>
-                              </div>
-                            `;
-                          })
-                          .join('')}
-                      </div>
-                    </div>
-                  `
+                        : 'bg-slate-900'
+                    }">${state.toast.message}</div>`
                   : ''
               }
 
-              ${
-                currentView === '#cobro'
-                  ? `
-                    <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
-                      <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-black text-slate-900">Modo de Cobro</h2>
-                        <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 text-slate-700">${count} artículos</span>
-                      </div>
+              <!-- Encabezado con solo el nombre de la tienda -->
+              <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 shadow-md">
+                <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-black truncate">${activeStore.name}</h1>
+                    <p class="text-[11px] text-slate-400">Punto de Venta y Control</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${
+                      isAdmin
+                        ? `<button id="openAdminBtn" class="px-3 py-2 rounded-xl text-xs font-extrabold text-white" style="background:${state.globalAccent}">Tiendas (${state.stores.length})</button>`
+                        : ''
+                    }
+                    <button id="logoutBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-900 text-rose-200 text-xs font-extrabold">Salir</button>
+                  </div>
+                </div>
+              </header>
 
-                      ${
-                        state.cart.length === 0
-                          ? `<div class="py-8 text-center space-y-3">
-                              <p class="text-sm font-bold text-slate-500">Tu carrito está vacío.</p>
-                              <a href="#pos" class="nav-link inline-block px-4 py-2.5 rounded-xl text-white text-xs font-extrabold" style="background:${state.globalAccent}">Ir a productos</a>
-                            </div>`
-                          : `
-                            <div class="space-y-2.5">
-                              ${state.cart
-                                .map(
-                                  (item) => `
-                                  <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                                    <div class="min-w-0">
-                                      <p class="text-sm font-extrabold text-slate-900 truncate">${item.name}</p>
-                                      <p class="text-xs font-bold text-slate-500">${formatMXN(item.price)} c/u</p>
-                                    </div>
-                                    <div class="flex items-center gap-2 shrink-0">
-                                      <button data-minus="${item.id}" class="qty-minus w-8 h-8 rounded-xl bg-white border border-slate-300 font-black">-</button>
-                                      <span class="text-sm font-black w-5 text-center">${item.qty}</span>
-                                      <button data-add="${item.id}" class="qty-add w-8 h-8 rounded-xl text-white font-black" style="background:${state.globalAccent}">+</button>
-                                      <span class="text-sm font-black text-slate-900 ml-1">${formatMXN(item.price * item.qty)}</span>
-                                    </div>
-                                  </div>
-                                `
-                                )
-                                .join('')}
-                            </div>
+              <!-- Contenido principal -->
+              <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-4">
+                ${
+                  state.activeView === 'pos'
+                    ? `
+                      <div class="space-y-4">
+                        <input id="posSearch" type="text" value="${state.searchQuery}" placeholder="Buscar producto..." class="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 font-bold text-sm outline-none" />
 
-                            <div class="grid grid-cols-3 gap-2">
-                              ${['Efectivo', 'Tarjeta', 'Transferencia']
-                                .map(
-                                  (m) => `<button data-pay="${m}" class="pay-btn py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${
-                                    state.paymentMethod === m
-                                      ? 'border-slate-900 bg-slate-900 text-white'
-                                      : 'border-slate-200 bg-white text-slate-700'
-                                  }">${m}</button>`
-                                )
-                                .join('')}
-                            </div>
-
-                            ${
-                              state.paymentMethod === 'Transferencia'
-                                ? `<div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
-                                    <div class="flex items-center justify-between gap-2">
-                                      <div>
-                                        <p class="text-[11px] font-extrabold uppercase text-emerald-800">Cuenta CLABE (${store.bank || 'Banco'})</p>
-                                        <p class="text-sm font-black text-emerald-950 tracking-wider">${store.clabe || 'Sin CLABE configurada'}</p>
-                                      </div>
-                                      <button id="copyClabeInline" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Copiar</button>
-                                    </div>
-                                  </div>`
-                                : ''
-                            }
-
-                            ${
-                              state.paymentMethod === 'Efectivo'
-                                ? `<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-                                    <div class="flex-1">
-                                      <label class="block text-[11px] font-extrabold uppercase text-slate-500">Recibido ($)</label>
-                                      <input id="cashInput" type="number" step="0.01" value="${state.cashReceived}" placeholder="${total.toFixed(2)}" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-black outline-none" />
-                                    </div>
-                                    <div class="text-right">
-                                      <span class="block text-[11px] font-extrabold uppercase text-slate-500">Cambio</span>
-                                      <span class="text-lg font-black text-emerald-700">${formatMXN(changePreview)}</span>
-                                    </div>
-                                  </div>`
-                                : ''
-                            }
-
-                            <div class="flex items-center justify-between pt-2 border-t border-slate-200">
-                              <span class="text-sm font-extrabold text-slate-600">TOTAL A COBRAR</span>
-                              <span class="text-2xl font-black text-slate-900">${formatMXN(total)}</span>
-                            </div>
-
-                            <button id="confirmCobroPageBtn" class="w-full py-3.5 rounded-2xl text-white font-black text-base shadow-lg transition active:scale-[0.99]" style="background:${state.globalAccent}">
-                              Cobrar ${formatMXN(total)}
-                            </button>
-                          `
-                      }
-                    </div>
-                  `
-                  : ''
-              }
-
-              ${
-                currentView === '#inventory'
-                  ? `
-                    <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
-                      <h2 class="text-lg font-black text-slate-900">Inventario de ${store.name}</h2>
-                      <form id="addProdForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                        <input id="newProdName" type="text" required placeholder="Nombre producto" class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold outline-none" />
-                        <input id="newProdPrice" type="number" step="0.01" required placeholder="Precio $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold outline-none" />
-                        <div class="flex gap-1.5">
-                          <input id="newProdStock" type="number" required placeholder="Stock" class="w-20 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold outline-none" />
-                          <button type="submit" class="flex-1 px-3 py-2.5 rounded-xl text-white text-xs font-extrabold" style="background:${state.globalAccent}">+ Agregar</button>
+                        <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          ${categories
+                            .map(
+                              (cat) => `
+                              <button data-cat="${cat}" class="cat-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap ${
+                                state.selectedCategory === cat
+                                  ? 'text-white'
+                                  : 'bg-white text-slate-600 border border-slate-200'
+                              }" style="${state.selectedCategory === cat ? `background:${state.globalAccent}` : ''}">${cat}</button>
+                            `
+                            )
+                            .join('')}
                         </div>
-                      </form>
 
-                      <div class="divide-y divide-slate-100">
-                        ${(store.products || [])
-                          .map(
-                            (p) => `
-                            <div class="py-3 flex items-center justify-between gap-2">
-                              <div class="min-w-0">
-                                <p class="text-sm font-extrabold text-slate-900 truncate">${p.name}</p>
-                                <p class="text-xs text-slate-500 font-bold">${formatMXN(p.price)} • Stock: ${p.stock}</p>
-                              </div>
-                              <button data-restock="${p.id}" class="restock-btn px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold">+5 Stock</button>
-                            </div>
-                          `
-                          )
-                          .join('')}
-                      </div>
-                    </div>
-                  `
-                  : ''
-              }
-
-              ${
-                currentView === '#sales'
-                  ? `
-                    <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-3">
-                      <h2 class="text-lg font-black text-slate-900">Historial de Ventas (${(store.sales || []).length})</h2>
-                      ${
-                        (store.sales || []).length === 0
-                          ? `<p class="text-sm text-slate-500 py-6 text-center font-bold">Aún no hay ventas en esta tienda.</p>`
-                          : (store.sales || [])
-                              .map(
-                                (s) => `
-                                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          ${filteredProducts
+                            .map((p) => {
+                              const out = Number(p.stock || 0) <= 0;
+                              return `
+                                <div data-add-id="${p.id}" class="pos-card bg-white rounded-2xl p-3.5 border-2 border-slate-200 flex flex-col justify-between shadow-xs ${
+                                  out ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-emerald-400 active:scale-[0.99]'
+                                }">
                                   <div>
-                                    <p class="text-sm font-black text-slate-900">${s.id} • ${formatMXN(s.total)}</p>
-                                    <p class="text-xs text-slate-500 font-bold">${s.date} • ${s.paymentMethod}</p>
+                                    <span class="text-[11px] font-bold text-slate-400 uppercase">${p.category || 'General'}</span>
+                                    <h3 class="font-extrabold text-sm text-slate-900 mt-0.5 line-clamp-2">${p.name}</h3>
                                   </div>
-                                  <button data-wa="${s.id}" class="wa-btn px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">WhatsApp</button>
+                                  <div class="mt-3 flex items-center justify-between">
+                                    <span class="text-base font-black" style="color:${state.globalAccent}">${formatMoney(p.price)}</span>
+                                    <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg ${
+                                      out ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'
+                                    }">${out ? 'Agotado' : `${p.stock} disp.`}</span>
+                                  </div>
                                 </div>
-                              `
-                              )
-                              .join('')
-                      }
-                    </div>
-                  `
-                  : ''
-              }
-            </main>
-
-            <!-- Botón flotante estilo Mercado Libre / Amazon para abrir el carrito -->
-            <button id="floatingCartBtn" aria-label="Abrir carrito" class="fixed bottom-5 right-5 z-40 w-16 h-16 rounded-full text-slate-950 shadow-2xl border-2 border-white flex items-center justify-center transition active:scale-95" style="background:${state.globalAccent}">
-              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-              <span class="absolute -top-1 -right-1 min-w-[24px] h-6 px-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center border-2 border-slate-900 shadow">${count}</span>
-            </button>
-
-            <!-- Modal rápido del carrito -->
-            ${
-              state.isCartOpen
-                ? `<div class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-3">
-                    <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
-                      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-                        <h3 class="font-black text-base">Carrito (${count})</h3>
-                        <button id="closeCartModal" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Cerrar</button>
+                              `;
+                            })
+                            .join('')}
+                        </div>
                       </div>
-                      <div class="p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+                    `
+                    : ''
+                }
+
+                ${
+                  state.activeView === 'inventory'
+                    ? `
+                      <div class="space-y-4">
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-3">
+                          <h2 class="font-black text-base">Agregar Producto a ${activeStore.name}</h2>
+                          <form id="addProdForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                            <input id="prodName" type="text" required placeholder="Nombre" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="prodCat" type="text" placeholder="Categoría" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="prodPrice" type="number" step="0.01" required placeholder="Precio $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="prodStock" type="number" required placeholder="Stock" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <button type="submit" class="sm:col-span-4 py-3 rounded-xl text-white text-xs font-black" style="background:${state.globalAccent}">Guardar Producto</button>
+                          </form>
+                        </div>
+
+                        <div class="space-y-2.5">
+                          ${products
+                            .map(
+                              (p) => `
+                              <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+                                <div>
+                                  <p class="font-extrabold text-sm text-slate-900">${p.name}</p>
+                                  <p class="text-xs text-slate-500 font-semibold">${p.category || 'General'} • ${formatMoney(p.price)} • Stock: <strong>${p.stock}</strong></p>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                  <button data-restock-id="${p.id}" class="restock-btn px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold">+5</button>
+                                  <button data-delprod-id="${p.id}" class="delprod-btn px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-extrabold">Borrar</button>
+                                </div>
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>
+                      </div>
+                    `
+                    : ''
+                }
+
+                ${
+                  state.activeView === 'sales'
+                    ? `
+                      <div class="space-y-3">
+                        <h2 class="text-lg font-black">Historial de Ventas (${sales.length})</h2>
                         ${
-                          state.cart.length === 0
-                            ? `<p class="text-sm text-slate-500 text-center py-6 font-bold">Agrega productos para cobrar.</p>`
-                            : `
-                              ${state.cart
+                          sales.length === 0
+                            ? `<div class="bg-white rounded-3xl p-8 text-center text-slate-500 text-sm font-bold border border-slate-200">Aún no hay ventas registradas en esta tienda.</div>`
+                            : sales
                                 .map(
-                                  (item) => `
-                                  <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
-                                    <span class="text-xs font-extrabold text-slate-900 truncate">${item.qty}x ${item.name}</span>
-                                    <span class="text-xs font-black text-slate-900">${formatMXN(item.price * item.qty)}</span>
+                                  (s) => `
+                                  <div class="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+                                    <div>
+                                      <p class="font-black text-sm text-slate-900">${s.folio} • ${s.paymentMethod}</p>
+                                      <p class="text-xs text-slate-500">${s.date}</p>
+                                    </div>
+                                    <span class="text-base font-black" style="color:${state.globalAccent}">${formatMoney(s.total)}</span>
                                   </div>
                                 `
                                 )
-                                .join('')}
-                              <div class="flex items-center justify-between pt-2 border-t border-slate-200">
-                                <span class="text-xs font-extrabold text-slate-600">Total</span>
-                                <span class="text-xl font-black text-slate-900">${formatMXN(total)}</span>
-                              </div>
-                              <div class="grid grid-cols-2 gap-2">
-                                <a href="#cobro" id="goCobroLink" class="py-3 rounded-2xl bg-slate-900 text-white text-xs font-extrabold text-center">Ir a Cobrar</a>
-                                <button id="quickPayBtn" class="py-3 rounded-2xl text-white text-xs font-extrabold" style="background:${state.globalAccent}">Cobrar Ahora</button>
-                              </div>
-                            `
+                                .join('')
                         }
                       </div>
-                    </div>
-                  </div>`
-                : ''
-            }
+                    `
+                    : ''
+                }
 
-            <!-- Modal de Configuración (Admin) o CLABE (Usuario no admin) -->
-            ${
-              state.isSettingsOpen
-                ? `<div class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-                    <div class="bg-white w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl">
-                      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-                        <h3 class="font-black text-base">${isAdmin ? 'Configuración de Tiendas (Admin)' : 'Datos de Transferencia'}</h3>
-                        <button id="closeSettingsModal" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Cerrar</button>
+                ${
+                  state.activeView === 'admin' && isAdmin
+                    ? `
+                      <div class="space-y-4">
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3">
+                          <h2 class="text-base font-black">Color Global para Todas las Tiendas</h2>
+                          <div class="flex items-center gap-3">
+                            <input id="globalColorPicker" type="color" value="${state.globalAccent}" class="w-12 h-11 rounded-xl border border-slate-300 cursor-pointer" />
+                            <span class="text-xs font-bold text-slate-600">Aplica al instante en todas las tiendas y pantallas.</span>
+                          </div>
+                        </div>
+
+                        <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3">
+                          <h2 class="text-base font-black">Tiendas Activas (${state.stores.length})</h2>
+                          ${state.stores
+                            .map(
+                              (st) => `
+                              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                  <input data-rename-id="${st.id}" type="text" value="${st.name}" class="store-rename-input flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-extrabold" />
+                                  <button data-activate-id="${st.id}" class="activate-store-btn px-3 py-2 rounded-xl text-xs font-extrabold ${
+                                    st.id === activeStore.id ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-800'
+                                  }">${st.id === activeStore.id ? 'Activa' : 'Activar'}</button>
+                                  ${
+                                    state.stores.length > 1
+                                      ? `<button data-delstore-id="${st.id}" class="delstore-btn px-3 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold">Borrar</button>`
+                                      : ''
+                                  }
+                                </div>
+                                <p class="text-[11px] text-slate-500 font-semibold">Usuario: <strong>${st.username}</strong> • Contraseña configurada</p>
+                                ${
+                                  state.deleteTargetStoreId === st.id
+                                    ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                                        <p class="text-[11px] font-extrabold text-rose-800">Contraseña de administrador para borrar "${st.name}":</p>
+                                        <div class="flex items-center gap-2">
+                                          <input id="delStorePass" type="password" value="${state.deleteConfirmPassword}" placeholder="Contraseña admin" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-bold" />
+                                          <button id="confirmDelStoreBtn" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold">Confirmar</button>
+                                          <button id="cancelDelStoreBtn" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold">Cancelar</button>
+                                        </div>
+                                      </div>`
+                                    : ''
+                                }
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>
+
+                        <form id="createStoreForm" class="bg-white rounded-3xl p-4 border border-slate-200 space-y-2.5">
+                          <h2 class="text-base font-black">Crear Nueva Tienda</h2>
+                          <input id="newStoreName" type="text" required placeholder="Nombre de la tienda" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                          <div class="grid grid-cols-2 gap-2">
+                            <input id="newStoreUser" type="text" required placeholder="Usuario de acceso" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                            <input id="newStorePass" type="password" required placeholder="Contraseña" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold" />
+                          </div>
+                          <button type="submit" class="w-full py-3 rounded-xl text-white text-xs font-black" style="background:${state.globalAccent}">Crear y Activar Tienda</button>
+                        </form>
                       </div>
-                      <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                    `
+                    : ''
+                }
+              </main>
+
+              <!-- Barra flotante de carrito -->
+              ${
+                cartCount > 0
+                  ? `<div class="fixed bottom-20 left-0 right-0 z-30 px-4">
+                      <div class="max-w-4xl mx-auto">
+                        <button id="openCartBtn" class="w-full py-4 px-5 rounded-2xl text-white font-black shadow-2xl flex items-center justify-between" style="background:${state.globalAccent}">
+                          <span>COBRAR (${cartCount} art.)</span>
+                          <span class="text-lg">${formatMoney(cartTotal)}</span>
+                        </button>
+                      </div>
+                    </div>`
+                  : ''
+              }
+
+              <!-- Modal de cobro -->
+              ${
+                state.isCartOpen
+                  ? `<div class="fixed inset-0 z-50 bg-slate-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+                        <div class="flex items-center justify-between">
+                          <h3 class="text-lg font-black">Cobrar Venta</h3>
+                          <button id="closeCartBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-extrabold">Cerrar</button>
+                        </div>
+                        <div class="space-y-2 max-h-48 overflow-y-auto">
+                          ${state.cart
+                            .map(
+                              (item) => `
+                              <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl">
+                                <div>
+                                  <p class="text-xs font-extrabold">${item.name}</p>
+                                  <p class="text-[11px] text-slate-500">${formatMoney(item.price)} c/u</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                  <button data-minus-id="${item.productId}" class="minus-btn w-8 h-8 rounded-lg bg-slate-200 font-black">-</button>
+                                  <span class="text-sm font-black">${item.qty}</span>
+                                  <button data-plus-id="${item.productId}" class="plus-btn w-8 h-8 rounded-lg bg-slate-200 font-black">+</button>
+                                </div>
+                              </div>
+                            `
+                            )
+                            .join('')}
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                          ${['Efectivo', 'Tarjeta', 'Transferencia']
+                            .map(
+                              (m) => `
+                              <button data-pay="${m}" class="pay-btn py-2.5 rounded-xl text-xs font-extrabold border-2 ${
+                                state.paymentMethod === m ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-700'
+                              }">${m}</button>
+                            `
+                            )
+                            .join('')}
+                        </div>
                         ${
-                          isAdmin
-                            ? `
-                              <div class="flex gap-2">
-                                <button data-stab="store" class="stab-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ${state.settingsTab === 'store' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">Tiendas</button>
-                                <button data-stab="style" class="stab-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ${state.settingsTab === 'style' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">Color Global</button>
-                              </div>
-
-                              ${
-                                state.settingsTab === 'store'
-                                  ? `
-                                    <div class="space-y-2.5">
-                                      <p class="text-xs font-extrabold uppercase text-slate-500">Tiendas Activas</p>
-                                      ${state.stores
-                                        .map(
-                                          (st) => `
-                                          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                                            <input data-rename-id="${st.id}" type="text" value="${st.name}" class="store-rename-input flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold" />
-                                            <button data-activate-id="${st.id}" class="activate-store-btn px-3 py-1.5 rounded-xl text-xs font-extrabold ${st.id === store.id ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-800'}">${st.id === store.id ? 'Activa' : 'Activar'}</button>
-                                          </div>
-                                        `
-                                        )
-                                        .join('')}
-                                    </div>
-
-                                    <form id="createStoreForm" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                                      <p class="text-xs font-extrabold uppercase text-slate-600">Crear Nueva Tienda</p>
-                                      <input id="newStoreNameInput" type="text" required placeholder="Nombre de la nueva tienda" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
-                                      <div class="grid grid-cols-2 gap-2">
-                                        <input id="newStoreClabeInput" type="text" placeholder="Cuenta CLABE (18 dígitos)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
-                                        <input id="newStoreBankInput" type="text" placeholder="Banco (ej. BBVA)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold" />
-                                      </div>
-                                      <button type="submit" class="w-full py-2.5 rounded-xl text-white text-xs font-extrabold" style="background:${state.globalAccent}">Crear y Activar Tienda</button>
-                                    </form>
-                                  `
-                                  : `
-                                    <div class="space-y-3">
-                                      <p class="text-xs font-bold text-slate-600">Este color se aplica a todas las tiendas registradas:</p>
-                                      <div class="flex items-center gap-3">
-                                        <input id="globalColorPicker" type="color" value="${state.globalAccent}" class="w-14 h-12 rounded-xl border border-slate-300 cursor-pointer" />
-                                        <span class="text-xs font-black text-slate-800">${state.globalAccent}</span>
-                                      </div>
-                                    </div>
-                                  `
-                              }
-                            `
-                            : `
-                              <div class="space-y-3">
-                                <div>
-                                  <label class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Cuenta CLABE</label>
-                                  <input id="nonAdminClabe" type="text" value="${store.clabe || ''}" placeholder="18 dígitos" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+                          state.paymentMethod === 'Efectivo'
+                            ? `<div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+                                <div class="flex-1">
+                                  <label class="block text-[11px] font-extrabold text-slate-500">Recibido ($)</label>
+                                  <input id="cashInput" type="number" step="0.01" value="${state.cashReceived}" placeholder="${cartTotal.toFixed(2)}" class="w-full bg-white px-3 py-2 rounded-xl border border-slate-300 text-sm font-black mt-1" />
                                 </div>
-                                <div>
-                                  <label class="block text-xs font-extrabold uppercase text-slate-500 mb-1">Banco</label>
-                                  <input id="nonAdminBank" type="text" value="${store.bank || ''}" placeholder="Ej. BBVA, Banorte" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+                                <div class="text-right">
+                                  <span class="block text-[11px] font-extrabold text-slate-500">Cambio</span>
+                                  <span class="text-lg font-black text-emerald-700">${formatMoney(changeVal)}</span>
                                 </div>
-                                <button id="saveBankNonAdminBtn" class="w-full py-3 rounded-2xl text-white text-xs font-extrabold" style="background:${state.globalAccent}">Guardar Datos Bancarios</button>
-                              </div>
-                            `
+                              </div>`
+                            : ''
                         }
+                        <div class="flex items-center justify-between pt-1">
+                          <span class="text-sm font-extrabold text-slate-600">TOTAL</span>
+                          <span class="text-2xl font-black">${formatMoney(cartTotal)}</span>
+                        </div>
+                        <button id="confirmSaleBtn" class="w-full py-3.5 rounded-2xl text-white font-black text-base shadow-lg" style="background:${state.globalAccent}">Confirmar Cobro</button>
                       </div>
-                    </div>
-                  </div>`
-                : ''
-            }
-          </div>
-        `;
+                    </div>`
+                  : ''
+              }
 
-        bindEvents();
-      }
+              <!-- Navegación inferior -->
+              <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-3 py-2">
+                <div class="max-w-4xl mx-auto grid grid-cols-3 gap-2">
+                  <button data-nav="pos" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
+                    state.activeView === 'pos' ? 'text-white' : 'bg-slate-100 text-slate-700'
+                  }" style="${state.activeView === 'pos' ? `background:${state.globalAccent}` : ''}">Vender</button>
+                  <button data-nav="inventory" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
+                    state.activeView === 'inventory' ? 'text-white' : 'bg-slate-100 text-slate-700'
+                  }" style="${state.activeView === 'inventory' ? `background:${state.globalAccent}` : ''}">Inventario</button>
+                  <button data-nav="sales" class="nav-btn py-2.5 rounded-xl text-xs font-black ${
+                    state.activeView === 'sales' ? 'text-white' : 'bg-slate-100 text-slate-700'
+                  }" style="${state.activeView === 'sales' ? `background:${state.globalAccent}` : ''}">Ventas</button>
+                </div>
+              </nav>
+            </div>
+          `;
 
-      function bindEvents() {
-        const logoutBtn = document.getElementById('logoutBtn');
-        if (logoutBtn) {
-          logoutBtn.addEventListener('click', () => {
+          // Listeners de eventos
+          document.getElementById('logoutBtn')?.addEventListener('click', () => {
             state.currentUser = null;
             state.cart = [];
             state.isCartOpen = false;
-            state.isSettingsOpen = false;
+            state.activeView = 'pos';
             safeWrite(STORAGE_KEYS.SESSION_USER, null);
             render();
           });
-        }
 
-        const openSettingsBtn = document.getElementById('openSettingsBtn');
-        if (openSettingsBtn) {
-          openSettingsBtn.addEventListener('click', () => {
-            state.isSettingsOpen = true;
+          document.getElementById('openAdminBtn')?.addEventListener('click', () => {
+            state.activeView = 'admin';
             render();
           });
-        }
 
-        const openBankBtn = document.getElementById('openBankBtn');
-        if (openBankBtn) {
-          openBankBtn.addEventListener('click', () => {
-            state.isSettingsOpen = true;
+          document.querySelectorAll('.nav-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.activeView = btn.getAttribute('data-nav') || 'pos';
+              render();
+            });
+          });
+
+          document.getElementById('posSearch')?.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
             render();
           });
-        }
 
-        const closeSettingsModal = document.getElementById('closeSettingsModal');
-        if (closeSettingsModal) {
-          closeSettingsModal.addEventListener('click', () => {
-            state.isSettingsOpen = false;
-            render();
+          document.querySelectorAll('.cat-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.selectedCategory = btn.getAttribute('data-cat') || 'Todos';
+              render();
+            });
           });
-        }
 
-        const floatingCartBtn = document.getElementById('floatingCartBtn');
-        if (floatingCartBtn) {
-          floatingCartBtn.addEventListener('click', () => {
+          document.querySelectorAll('.pos-card').forEach((card) => {
+            card.addEventListener('click', () => {
+              const id = card.getAttribute('data-add-id');
+              const prod = products.find((item) => item.id === id);
+              if (prod) addToCart(prod);
+            });
+          });
+
+          document.getElementById('openCartBtn')?.addEventListener('click', () => {
             state.isCartOpen = true;
             render();
           });
-        }
 
-        const closeCartModal = document.getElementById('closeCartModal');
-        if (closeCartModal) {
-          closeCartModal.addEventListener('click', () => {
+          document.getElementById('closeCartBtn')?.addEventListener('click', () => {
             state.isCartOpen = false;
             render();
           });
-        }
 
-        const quickPayBtn = document.getElementById('quickPayBtn');
-        if (quickPayBtn) {
-          quickPayBtn.addEventListener('click', checkoutSale);
-        }
-
-        const confirmCobroPageBtn = document.getElementById('confirmCobroPageBtn');
-        if (confirmCobroPageBtn) {
-          confirmCobroPageBtn.addEventListener('click', checkoutSale);
-        }
-
-        const copyClabeInline = document.getElementById('copyClabeInline');
-        if (copyClabeInline) {
-          copyClabeInline.addEventListener('click', () => {
-            copyToClipboard(getActiveStore().clabe, 'CLABE');
+          document.querySelectorAll('.minus-btn').forEach((btn) => {
+            btn.addEventListener('click', () => changeCartQty(btn.getAttribute('data-minus-id'), -1));
           });
-        }
 
-        const cashInput = document.getElementById('cashInput');
-        if (cashInput) {
-          cashInput.addEventListener('input', (e) => {
+          document.querySelectorAll('.plus-btn').forEach((btn) => {
+            btn.addEventListener('click', () => changeCartQty(btn.getAttribute('data-plus-id'), 1));
+          });
+
+          document.querySelectorAll('.pay-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.paymentMethod = btn.getAttribute('data-pay') || 'Efectivo';
+              render();
+            });
+          });
+
+          document.getElementById('cashInput')?.addEventListener('input', (e) => {
             state.cashReceived = e.target.value;
             render();
           });
-        }
 
-        const searchInput = document.getElementById('searchInput');
-        if (searchInput) {
-          searchInput.addEventListener('input', (e) => {
-            state.search = e.target.value;
-            render();
-          });
-        }
+          document.getElementById('confirmSaleBtn')?.addEventListener('click', completeSale);
 
-        document.querySelectorAll('.cat-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.category = btn.getAttribute('data-cat');
-            render();
-          });
-        });
-
-        document.querySelectorAll('.qty-add').forEach((btn) => {
-          btn.addEventListener('click', () => addToCart(btn.getAttribute('data-add')));
-        });
-
-        document.querySelectorAll('.qty-minus').forEach((btn) => {
-          btn.addEventListener('click', () => changeCartQty(btn.getAttribute('data-minus'), -1));
-        });
-
-        document.querySelectorAll('.pay-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.paymentMethod = btn.getAttribute('data-pay');
-            render();
-          });
-        });
-
-        document.querySelectorAll('.nav-link').forEach((link) => {
-          link.addEventListener('click', (e) => {
+          // Inventario
+          document.getElementById('addProdForm')?.addEventListener('submit', (e) => {
             e.preventDefault();
-            state.isCartOpen = false;
-            setRoute(link.getAttribute('href'));
-          });
-        });
-
-        const addProdForm = document.getElementById('addProdForm');
-        if (addProdForm) {
-          addProdForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = (document.getElementById('newProdName').value || '').trim();
-            const price = parseFloat(document.getElementById('newProdPrice').value);
-            const stock = parseInt(document.getElementById('newProdStock').value, 10);
+            const name = (document.getElementById('prodName')?.value || '').trim();
+            const category = (document.getElementById('prodCat')?.value || '').trim() || 'General';
+            const price = parseFloat(document.getElementById('prodPrice')?.value || '0');
+            const stock = parseInt(document.getElementById('prodStock')?.value || '0', 10);
             if (!name || isNaN(price) || isNaN(stock)) return;
-            updateActiveStore((st) => ({
-              ...st,
-              products: [
-                {
-                  id: 'p-' + Date.now(),
-                  name,
-                  category: 'General',
-                  price,
-                  stock,
-                  image: `https://placehold.co/320x320/ecfdf5/065f46?text=${encodeURIComponent(name.slice(0, 12))}`
-                },
-                ...(st.products || [])
-              ]
-            }));
+
+            activeStore.products.push({
+              id: 'p-' + Date.now(),
+              name,
+              category,
+              price,
+              stock,
+              minStock: 5,
+              favorite: false
+            });
+            saveStoresState();
             showToast('Producto agregado', 'success');
             render();
           });
-        }
 
-        document.querySelectorAll('.restock-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const pid = btn.getAttribute('data-restock');
-            updateActiveStore((st) => ({
-              ...st,
-              products: st.products.map((p) => (p.id === pid ? { ...p, stock: Number(p.stock) + 5 } : p))
-            }));
-            showToast('+5 unidades agregadas', 'success');
-            render();
+          document.querySelectorAll('.restock-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-restock-id');
+              const prod = activeStore.products.find((p) => p.id === id);
+              if (prod) {
+                prod.stock = Number(prod.stock || 0) + 5;
+                saveStoresState();
+                showToast(`+5 en ${prod.name}`, 'success');
+                render();
+              }
+            });
           });
-        });
 
-        document.querySelectorAll('.wa-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const sid = btn.getAttribute('data-wa');
-            const sale = (getActiveStore().sales || []).find((s) => s.id === sid);
-            if (sale) shareWhatsAppReceipt(sale);
+          document.querySelectorAll('.delprod-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-delprod-id');
+              activeStore.products = activeStore.products.filter((p) => p.id !== id);
+              state.cart = state.cart.filter((c) => c.productId !== id);
+              saveStoresState();
+              showToast('Producto eliminado', 'info');
+              render();
+            });
           });
-        });
 
-        document.querySelectorAll('.stab-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.settingsTab = btn.getAttribute('data-stab');
-            render();
-          });
-        });
-
-        document.querySelectorAll('.store-rename-input').forEach((input) => {
-          input.addEventListener('change', (e) => {
-            const targetId = input.getAttribute('data-rename-id');
-            const nextName = e.target.value.trim();
-            if (!nextName) return;
-            state.stores = state.stores.map((s) => (s.id === targetId ? { ...s, name: nextName } : s));
-            safeWrite(STORAGE_KEYS.STORES, state.stores);
-            showToast('Nombre de tienda guardado', 'success');
-            render();
-          });
-        });
-
-        document.querySelectorAll('.activate-store-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const targetId = btn.getAttribute('data-activate-id');
-            state.activeStoreId = targetId;
-            state.cart = [];
-            safeWrite(STORAGE_KEYS.ACTIVE_STORE, targetId);
-            showToast('Tienda activada', 'success');
-            render();
-          });
-        });
-
-        const createStoreForm = document.getElementById('createStoreForm');
-        if (createStoreForm) {
-          createStoreForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = (document.getElementById('newStoreNameInput').value || '').trim();
-            const clabe = (document.getElementById('newStoreClabeInput').value || '').trim();
-            const bank = (document.getElementById('newStoreBankInput').value || '').trim();
-            if (!name) return;
-            const newId = 'tienda-' + Date.now();
-            const newStore = {
-              id: newId,
-              name,
-              tagline: 'Nueva sucursal activa',
-              clabe,
-              bank,
-              whatsapp: '',
-              products: [],
-              sales: []
-            };
-            state.stores = [...state.stores, newStore];
-            state.activeStoreId = newId;
-            state.cart = [];
-            safeWrite(STORAGE_KEYS.STORES, state.stores);
-            safeWrite(STORAGE_KEYS.ACTIVE_STORE, newId);
-            showToast(`Tienda "${name}" creada`, 'success');
-            render();
-          });
-        }
-
-        const globalColorPicker = document.getElementById('globalColorPicker');
-        if (globalColorPicker) {
-          globalColorPicker.addEventListener('input', (e) => {
+          // Administración de tiendas
+          document.getElementById('globalColorPicker')?.addEventListener('input', (e) => {
             state.globalAccent = e.target.value;
             safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
             render();
           });
-        }
 
-        const saveBankNonAdminBtn = document.getElementById('saveBankNonAdminBtn');
-        if (saveBankNonAdminBtn) {
-          saveBankNonAdminBtn.addEventListener('click', () => {
-            const clabe = (document.getElementById('nonAdminClabe').value || '').trim();
-            const bank = (document.getElementById('nonAdminBank').value || '').trim();
-            updateActiveStore({ clabe, bank });
-            showToast('Datos bancarios guardados', 'success');
+          document.querySelectorAll('.store-rename-input').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const id = input.getAttribute('data-rename-id');
+              const nextName = e.target.value.trim();
+              if (!nextName) return;
+              const target = state.stores.find((s) => s.id === id);
+              if (target) {
+                target.name = nextName;
+                saveStoresState();
+                showToast('Nombre actualizado', 'success');
+                render();
+              }
+            });
           });
+
+          document.querySelectorAll('.activate-store-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-activate-id');
+              if (id) {
+                state.activeStoreId = id;
+                state.cart = [];
+                saveStoresState();
+                showToast('Tienda activada', 'success');
+                render();
+              }
+            });
+          });
+
+          document.querySelectorAll('.delstore-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.deleteTargetStoreId = btn.getAttribute('data-delstore-id');
+              state.deleteConfirmPassword = '';
+              render();
+            });
+          });
+
+          document.getElementById('delStorePass')?.addEventListener('input', (e) => {
+            state.deleteConfirmPassword = e.target.value;
+          });
+
+          document.getElementById('cancelDelStoreBtn')?.addEventListener('click', () => {
+            state.deleteTargetStoreId = null;
+            state.deleteConfirmPassword = '';
+            render();
+          });
+
+          document.getElementById('confirmDelStoreBtn')?.addEventListener('click', () => {
+            if (state.deleteConfirmPassword !== ADMIN_CREDENTIALS.password) {
+              showToast('Contraseña de administrador incorrecta', 'error');
+              return;
+            }
+            if (state.stores.length <= 1) {
+              showToast('Debe quedar al menos una tienda', 'warning');
+              return;
+            }
+            state.stores = state.stores.filter((s) => s.id !== state.deleteTargetStoreId);
+            if (!state.stores.some((s) => s.id === state.activeStoreId)) {
+              state.activeStoreId = state.stores[0].id;
+            }
+            state.deleteTargetStoreId = null;
+            state.deleteConfirmPassword = '';
+            saveStoresState();
+            showToast('Tienda eliminada', 'info');
+            render();
+          });
+
+          document.getElementById('createStoreForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = (document.getElementById('newStoreName')?.value || '').trim();
+            const username = (document.getElementById('newStoreUser')?.value || '').trim().toLowerCase();
+            const password = document.getElementById('newStorePass')?.value || '';
+            if (!name || !username || !password) return;
+
+            const newStore = {
+              id: 'tienda-' + Date.now(),
+              name,
+              username,
+              password,
+              products: [],
+              sales: []
+            };
+            state.stores.push(newStore);
+            state.activeStoreId = newStore.id;
+            saveStoresState();
+            showToast(`Tienda "${name}" creada y activada`, 'success');
+            render();
+          });
+        } catch (err) {
+          console.error('Error al renderizar:', err);
+          root.innerHTML = `<div class="p-6 m-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">Ocurrió un error al mostrar la pantalla: ${err.message}</div>`;
         }
       }
 
-      render();
+      window.addEventListener('DOMContentLoaded', render);
     })();
   </script>
 </body>
