@@ -31,6 +31,171 @@
         SESSION_USER: 'tiendapos_session_user_v1'
       };
 
+      // Referencias y funciones de sincronización en la nube (se inicializan cuando hay configuración)
+      let cloudApp = null;
+      let cloudAuth = null;
+      let cloudDb = null;
+      let cloudAppId = 'default-app-id';
+      let fsMod = null;
+      let unsubCloudStores = null;
+      let unsubCloudGlobal = null;
+      let cloudSyncing = false;
+
+      // Calcula un hash SHA-256 para validar contraseñas en la nube sin guardarlas en texto plano
+      async function hashSecret(value) {
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const bytes = new TextEncoder().encode(`tiendapos_v1_${value}`);
+            const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+            return Array.from(new Uint8Array(digest))
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+          }
+        } catch (err) {
+          console.error('Error generando hash:', err);
+        }
+        return String(value);
+      }
+
+      // Obtiene referencia a documento público bajo /artifacts/{appId}/public/data/{col}/{docId}
+      function getPublicDocRef(colName, docId) {
+        if (!cloudDb || !fsMod) return null;
+        return fsMod.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName, docId);
+      }
+
+      // Obtiene referencia a colección pública bajo /artifacts/{appId}/public/data/{col}
+      function getPublicColRef(colName) {
+        if (!cloudDb || !fsMod) return null;
+        return fsMod.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', colName);
+      }
+
+      // Suscribe en tiempo real a las tiendas y al tema global desde la nube
+      function subscribeCloudData() {
+        if (!cloudDb || !fsMod || !cloudAuth?.currentUser) return;
+        try {
+          if (unsubCloudStores) unsubCloudStores();
+          if (unsubCloudGlobal) unsubCloudGlobal();
+
+          const storesCol = getPublicColRef('tiendapos_stores');
+          if (storesCol) {
+            unsubCloudStores = fsMod.onSnapshot(
+              storesCol,
+              (snap) => {
+                if (cloudSyncing) return;
+                const remoteStores = [];
+                snap.forEach((docSnap) => {
+                  const data = docSnap.data();
+                  if (data && data.id) {
+                    remoteStores.push(data);
+                  }
+                });
+                if (remoteStores.length > 0) {
+                  state.stores = remoteStores;
+                  if (!state.stores.some((s) => s.id === state.activeStoreId)) {
+                    state.activeStoreId = state.stores[0].id;
+                  }
+                  safeWrite(STORAGE_KEYS.STORES, state.stores);
+                  safeWrite(STORAGE_KEYS.ACTIVE_STORE, state.activeStoreId);
+                  render();
+                }
+              },
+              (err) => {
+                console.error('Error escuchando tiendas en la nube:', err);
+              }
+            );
+          }
+
+          const globalDoc = getPublicDocRef('tiendapos_meta', 'global_theme');
+          if (globalDoc) {
+            unsubCloudGlobal = fsMod.onSnapshot(
+              globalDoc,
+              (docSnap) => {
+                if (cloudSyncing) return;
+                if (docSnap.exists()) {
+                  const data = docSnap.data();
+                  if (data && data.globalAccent) {
+                    state.globalAccent = data.globalAccent;
+                    safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
+                    render();
+                  }
+                }
+              },
+              (err) => {
+                console.error('Error escuchando color global en la nube:', err);
+              }
+            );
+          }
+        } catch (err) {
+          console.error('Error al suscribir datos en la nube:', err);
+        }
+      }
+
+      // Guarda el estado local y sincroniza con la nube si está disponible
+      async function syncStateToCloud() {
+        if (!cloudDb || !fsMod || !cloudAuth?.currentUser) return;
+        cloudSyncing = true;
+        try {
+          const storesCol = getPublicColRef('tiendapos_stores');
+          if (storesCol) {
+            for (const st of state.stores) {
+              const storeRef = fsMod.doc(storesCol, st.id);
+              await fsMod.setDoc(storeRef, st, { merge: true });
+            }
+          }
+          const globalDoc = getPublicDocRef('tiendapos_meta', 'global_theme');
+          if (globalDoc) {
+            await fsMod.setDoc(globalDoc, { globalAccent: state.globalAccent }, { merge: true });
+          }
+        } catch (err) {
+          console.error('Error sincronizando con la nube:', err);
+        } finally {
+          cloudSyncing = false;
+        }
+      }
+
+      // Elimina una tienda de la nube cuando se borra con contraseña de admin
+      async function deleteStoreFromCloud(storeId) {
+        if (!cloudDb || !fsMod || !cloudAuth?.currentUser || !storeId) return;
+        try {
+          const storeRef = getPublicDocRef('tiendapos_stores', storeId);
+          if (storeRef) {
+            await fsMod.deleteDoc(storeRef);
+          }
+        } catch (err) {
+          console.error('Error borrando tienda de la nube:', err);
+        }
+      }
+
+      // Inicializa autenticación técnica y conexión a la nube de forma segura
+      async function initCloudConnection() {
+        try {
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+          const config = JSON.parse(__firebase_config);
+          cloudAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'default-app-id';
+
+          const appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+          const authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+          fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+          cloudApp = appMod.initializeApp(config);
+          cloudAuth = authMod.getAuth(cloudApp);
+          cloudDb = fsMod.getFirestore(cloudApp);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await authMod.signInWithCustomToken(cloudAuth, __initial_auth_token);
+          } else {
+            await authMod.signInAnonymously(cloudAuth);
+          }
+
+          if (cloudAuth.currentUser) {
+            subscribeCloudData();
+            await syncStateToCloud();
+          }
+        } catch (err) {
+          console.error('Conexión en la nube no disponible, operando en modo local:', err);
+        }
+      }
+
       // Credenciales base del administrador
       const ADMIN_CREDENTIALS = {
         username: 'admin',
@@ -196,6 +361,7 @@
         safeWrite(STORAGE_KEYS.STORES, state.stores);
         safeWrite(STORAGE_KEYS.ACTIVE_STORE, state.activeStoreId);
         safeWrite(STORAGE_KEYS.GLOBAL_THEME, state.globalAccent);
+        syncStateToCloud();
       }
 
       // Exporta un respaldo JSON completo de tiendas, inventario y ventas
@@ -393,30 +559,95 @@
 
             const loginForm = document.getElementById('loginForm');
             if (loginForm) {
-              loginForm.addEventListener('submit', (e) => {
+              loginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const u = (document.getElementById('loginUser')?.value || '').trim().toLowerCase();
                 const p = document.getElementById('loginPass')?.value || '';
+
+                // Asegurar conexión a la nube antes de validar credenciales entre dispositivos
+                if (!cloudAuth?.currentUser) {
+                  await initCloudConnection();
+                }
+
+                // Consultar primero en la nube si existe el usuario o tienda
+                let cloudAccount = null;
+                let cloudMatchedStore = null;
+                if (cloudDb && fsMod && cloudAuth?.currentUser) {
+                  try {
+                    const storesCol = getPublicColRef('tiendapos_stores');
+                    if (storesCol) {
+                      const snap = await fsMod.getDocs(storesCol);
+                      const cloudList = [];
+                      snap.forEach((docSnap) => {
+                        const d = docSnap.data();
+                        if (d && d.id) cloudList.push(d);
+                      });
+                      if (cloudList.length > 0) {
+                        state.stores = cloudList;
+                        safeWrite(STORAGE_KEYS.STORES, state.stores);
+                      }
+                      cloudMatchedStore = state.stores.find(
+                        (s) => (s.username || '').toLowerCase() === u && s.password === p
+                      );
+                    }
+
+                    const accDocRef = getPublicDocRef('tiendapos_accounts', u);
+                    if (accDocRef) {
+                      const accSnap = await fsMod.getDoc(accDocRef);
+                      if (accSnap.exists()) {
+                        cloudAccount = accSnap.data();
+                      }
+                    }
+                  } catch (err) {
+                    console.error('Error verificando acceso en la nube:', err);
+                  }
+                }
 
                 if (u === ADMIN_CREDENTIALS.username && p === ADMIN_CREDENTIALS.password) {
                   state.currentUser = { username: 'admin', role: 'admin', label: ADMIN_CREDENTIALS.label };
                   state.loginError = '';
                   safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
+                  subscribeCloudData();
                   showToast('Bienvenido, Administrador', 'success');
+                  render();
                   return;
                 }
 
-                const matchedStore = state.stores.find(
-                  (s) => (s.username || '').toLowerCase() === u && s.password === p
-                );
+                const matchedStore =
+                  cloudMatchedStore ||
+                  state.stores.find(
+                    (s) => (s.username || '').toLowerCase() === u && s.password === p
+                  );
                 if (matchedStore) {
                   state.activeStoreId = matchedStore.id;
                   state.currentUser = { username: matchedStore.username, role: 'store', label: matchedStore.name };
                   state.loginError = '';
                   saveStoresState();
                   safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
+                  subscribeCloudData();
                   showToast(`Bienvenido a ${matchedStore.name}`, 'success');
+                  render();
                   return;
+                }
+
+                if (cloudAccount && cloudAccount.passwordHash === (await hashSecret(p))) {
+                  const targetStore =
+                    state.stores.find((s) => s.id === cloudAccount.storeId) || state.stores[0];
+                  if (targetStore) {
+                    state.activeStoreId = targetStore.id;
+                    state.currentUser = {
+                      username: cloudAccount.username,
+                      role: cloudAccount.role || 'store',
+                      label: targetStore.name
+                    };
+                    state.loginError = '';
+                    saveStoresState();
+                    safeWrite(STORAGE_KEYS.SESSION_USER, state.currentUser);
+                    subscribeCloudData();
+                    showToast(`Bienvenido a ${targetStore.name}`, 'success');
+                    render();
+                    return;
+                  }
                 }
 
                 state.loginError = 'Usuario o contraseña incorrectos.';
@@ -992,19 +1223,31 @@
             render();
           });
 
+          document.getElementById('confirmDelStoreBtn')?.addEventListener('click', async () => {
+            if (state.deleteConfirmPassword !== ADMIN_CREDENTIALS.password) {
+              showToast('Contraseña de administrador incorrecta', 'error');
+              return;
+            }
+            const targetId = state.deleteTargetStoreId;
+            if (!targetId || state.stores.length <= 1) return;
+
+            state.stores = state.stores.filter((s) => s.id !== targetId);
+            if (state.activeStoreId === targetId) {
+              state.activeStoreId = state.stores[0].id;
+              state.cart = [];
+            }
+            state.deleteTargetStoreId = null;
+            state.deleteConfirmPassword = '';
+            saveStoresState();
+            await deleteStoreFromCloud(targetId);
+            showToast('Tienda eliminada de forma segura', 'info');
+            render();
+          });
+
           document.getElementById('newStoreName')?.addEventListener('input', (e) => {
             state.newStoreName = e.target.value;
           });
-
-          document.getElementById('newStoreUser')?.addEventListener('input', (e) => {
-            state.newStoreUsername = e.target.value;
-          });
-
-          document.getElementById('newStorePass')?.addEventListener('input', (e) => {
-            state.newStorePassword = e.target.value;
-          });
-
-          document.getElementById('createStoreForm')?.addEventListener('submit', (e) => {
+          document.getElementById('createStoreForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const name = (document.getElementById('newStoreName')?.value || '').trim();
             const username = (document.getElementById('newStoreUser')?.value || '').trim().toLowerCase();
@@ -1025,6 +1268,27 @@
             state.newStoreUsername = '';
             state.newStorePassword = '';
             saveStoresState();
+
+            if (cloudDb && fsMod && cloudAuth?.currentUser) {
+              try {
+                const accDocRef = getPublicDocRef('tiendapos_accounts', username);
+                if (accDocRef) {
+                  await fsMod.setDoc(
+                    accDocRef,
+                    {
+                      username,
+                      storeId: newStore.id,
+                      role: 'store',
+                      passwordHash: await hashSecret(password)
+                    },
+                    { merge: true }
+                  );
+                }
+              } catch (err) {
+                console.error('Error guardando cuenta de tienda en la nube:', err);
+              }
+            }
+
             showToast(`Tienda "${name}" creada y activada`, 'success');
             render();
           });
@@ -1049,6 +1313,7 @@
       window.addEventListener('DOMContentLoaded', () => {
         applyHashRoute();
         render();
+        initCloudConnection();
       });
     })();
   </script>
